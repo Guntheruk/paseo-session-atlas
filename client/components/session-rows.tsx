@@ -1,0 +1,445 @@
+import { useCallback, useContext, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import type { AgentRef, PluginSidebarViewProps } from "@getpaseo/plugin/client";
+import { Icon, ProviderIcon } from "@getpaseo/plugin/client/ui";
+import {
+  GROUP_LIMIT,
+  NO_PROJECT,
+  OTHER,
+  bucketByWorkspace,
+  dotKind,
+  formatTime,
+  summaryKind,
+  visibleItems,
+  type DotKind,
+  type Group,
+  type HiddenGroup,
+  type Session,
+} from "../model/model.ts";
+import { HOVER_ALPHA, SELECTED_ALPHA, tint } from "../model/tint.ts";
+import { TOOL_HEIGHT, lineHeightFor, rowHeight, type TitleStyle, type TitleStyles } from "../model/appearance.ts";
+import { DropLine, Grip, useReorder, type Reorder } from "./drag.tsx";
+import { useRowHover } from "./hover.ts";
+import { MarqueeText } from "./marquee.tsx";
+import { solidPin } from "./icons.ts";
+import { sessionRowProps } from "./web.ts";
+import { Arrows, Choice, Dot, GAP, ICON, INDENT, LiveDot, PAD, RowRefs, TipBubble, Tool } from "./session-controls.tsx";
+
+export function Zone({
+  view,
+  styles,
+  compact,
+  first,
+  title,
+  count,
+  showCount,
+  summary,
+  collapsed,
+  onToggle,
+  sorts,
+  empty,
+  isEmpty,
+  children,
+}: {
+  view: PluginSidebarViewProps;
+  styles: TitleStyles;
+  compact: boolean;
+  first?: boolean;
+  title: string;
+  count: number;
+  showCount: boolean;
+  summary?: DotKind;
+  collapsed: boolean;
+  onToggle: () => void;
+  sorts: { label: string; options: { value: string; label: string }[]; value: string; onChange: (value: never) => void }[];
+  empty: string;
+  isEmpty: boolean;
+  children: React.ReactNode;
+}) {
+  const { colors } = view.theme;
+  const row = useRowHover(`z:${title}`, compact);
+  const [sortOpen, setSortOpen] = useState(false);
+  const zone = styles.zone;
+  return (
+    <View style={first ? undefined : { marginTop: 8 }}>
+      {first ? null : <View style={{ height: 1, backgroundColor: colors.border, opacity: 0.35 }} />}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${collapsed ? "展开" : "收起"}${title}`}
+        onPress={onToggle}
+        style={{
+          height: rowHeight(zone, compact),
+          flexDirection: "row",
+          alignItems: "center",
+          paddingLeft: PAD,
+          paddingRight: 8,
+          backgroundColor: row.hovered ? colors.surface2 : undefined,
+          zIndex: row.tip ? 30 : 0,
+        }}
+        {...row.hover}
+      >
+        <Text style={{ color: zone.color, fontSize: zone.size, lineHeight: lineHeightFor(zone.size), fontWeight: "600" }}>{title}</Text>
+        {showCount ? <Text style={{ color: colors.foregroundMuted, fontSize: Math.max(11, zone.size - 3), marginLeft: 4 }}>{`(${count})`}</Text> : null}
+        <View style={{ marginLeft: 4 }}>
+          <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={Math.max(ICON, zone.size - 1)} color={zone.color} />
+        </View>
+        <View style={{ flex: 1 }} />
+        {collapsed && summary && summary !== "none" ? <Dot kind={summary} colors={colors} /> : null}
+        <Tool icon="ArrowUpDown" label="排序" color={colors.foregroundMuted} onPress={() => setSortOpen((o) => !o)} onTip={row.setTip} />
+        {row.tip ? <TipBubble text={row.tip} colors={colors} /> : null}
+      </Pressable>
+      {collapsed ? null : (
+        <View>
+          {sortOpen ? (
+            <View style={{ paddingBottom: 4 }}>
+              {sorts.map((s) => (
+                <View key={s.label} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: PAD, paddingVertical: 3 }}>
+                  <Text style={{ color: colors.foregroundMuted, fontSize: 11, width: 28 }}>{s.label}</Text>
+                  <Choice options={s.options} value={s.value} onChange={s.onChange as (v: string) => void} view={view} />
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {isEmpty ? (
+            <Text style={{ color: colors.foregroundMuted, fontSize: 11, paddingLeft: INDENT, paddingVertical: 6 }}>{empty}</Text>
+          ) : (
+            children
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export type Mode = "normal" | "pinned" | "hidden";
+
+export interface GroupProps {
+  group: Group | HiddenGroup;
+  mode: Mode;
+  view: PluginSidebarViewProps;
+  styles: TitleStyles;
+  now: number;
+  compact: boolean;
+  collapsed: boolean;
+  expanded: boolean;
+  busyId: string | null;
+  activeId: string | null;
+  byWorkspace: boolean;
+  showCount: boolean;
+  liveById: ReadonlyMap<string, AgentRef>;
+  manualProjects: boolean;
+  manualSessions: boolean;
+  onToggle: () => void;
+  onMore: () => void;
+  onOpen: (session: Session) => void;
+  onPinSession: (id: string) => void;
+  onHideSession: (id: string) => void;
+  onPinProject: () => void;
+  onHideProject: () => void;
+  onMoveProject: (direction: -1 | 1) => void;
+  onMoveSession: (id: string, direction: -1 | 1) => void;
+  onReorderSession: (id: string, to: number) => void;
+  projectDrag?: { reorder: Reorder; ids: readonly string[] };
+  onMenuProject: (name: string) => void;
+  onNewInProject: (name: string) => void;
+  onMenuSession: (id: string) => void;
+}
+
+export function GroupView(props: GroupProps) {
+  const { group, mode, view, collapsed, expanded } = props;
+  const { colors } = view.theme;
+  const row = useRowHover(`g:${mode}:${group.title}`, props.compact);
+  const { items, hidden } = mode === "pinned" ? { items: group.items, hidden: 0 } : visibleItems(group, expanded);
+  const projectHidden = "projectHidden" in group && group.projectHidden;
+  const muted = colors.foregroundMuted;
+  const showHeader = mode !== "pinned";
+  const project = props.styles.project;
+  const layered = props.byWorkspace && mode !== "pinned";
+  const manualSessions = props.manualSessions && !layered;
+  const sessionReorder = useReorder((id, to) => props.onReorderSession(id, to));
+  const sessionIds = items.map((x) => x.id);
+  const projectDragging = props.projectDrag?.reorder.drag?.id === group.title ? props.projectDrag.reorder.drag : null;
+  const dragProject = props.manualProjects && !props.compact && props.projectDrag ? props.projectDrag : null;
+  return (
+    <View
+      onLayout={props.projectDrag?.reorder.layout(group.title)}
+      style={
+        projectDragging
+          ? { transform: [{ translateY: projectDragging.dy }], zIndex: 60, opacity: 0.92, backgroundColor: colors.surface1 }
+          : undefined
+      }
+    >
+      {showHeader ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${collapsed ? "展开" : "折叠"} ${group.title}`}
+          onPress={() => {
+            if (props.projectDrag?.reorder.recentlyDragged()) return;
+            props.onToggle();
+          }}
+          style={{
+            height: rowHeight(project, props.compact),
+            marginTop: 4,
+            flexDirection: "row",
+            alignItems: "center",
+            paddingLeft: PAD,
+            paddingRight: 8,
+            backgroundColor: row.hovered ? colors.surface2 : undefined,
+            zIndex: row.tip ? 30 : 0,
+          }}
+          {...row.hover}
+        >
+          <Icon name={collapsed ? "Folder" : "FolderOpen"} size={ICON} color={project.color} />
+          <Text
+            numberOfLines={1}
+            style={{ flexShrink: 1, marginLeft: GAP, color: project.color, fontSize: project.size, lineHeight: lineHeightFor(project.size), fontWeight: "700" }}
+          >
+            {group.title}
+          </Text>
+          {props.showCount ? <Text style={{ marginLeft: 4, color: muted, fontSize: Math.max(11, project.size - 1) }}>{`(${group.items.length})`}</Text> : null}
+          {group.pinned && mode === "normal" ? (
+            <View style={{ marginLeft: 4 }}>
+              <Icon icon={{ svg: solidPin }} size={11} color={muted} />
+            </View>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          {row.showTools || projectDragging ? (
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {dragProject ? (
+                <Grip color={muted} size={TOOL_HEIGHT} handlers={dragProject.reorder.handlers(group.title, dragProject.ids)} />
+              ) : null}
+              {props.manualProjects && props.compact ? (
+                <Arrows color={muted} onUp={() => props.onMoveProject(-1)} onDown={() => props.onMoveProject(1)} onTip={row.setTip} />
+              ) : null}
+              {mode === "normal" ? (
+                <>
+                  <Tool
+                    icon="Pin"
+                    solid={group.pinned}
+                    label={group.pinned ? "取消置顶项目" : "置顶项目"}
+                    color={group.pinned ? colors.foreground : muted}
+                    onPress={props.onPinProject}
+                    onTip={row.setTip}
+                  />
+                  <Tool icon="EyeOff" label="隐藏项目" color={muted} onPress={props.onHideProject} onTip={row.setTip} />
+                </>
+              ) : projectHidden ? (
+                <Tool icon="Undo2" label="取消隐藏项目" color={muted} onPress={props.onHideProject} onTip={row.setTip} />
+              ) : null}
+              {mode === "normal" && group.title !== OTHER ? (
+                <Tool icon="Plus" label="新建会话" color={muted} onPress={() => props.onNewInProject(group.title)} onTip={row.setTip} />
+              ) : null}
+              <Tool icon="MoreHorizontal" label="更多" color={muted} onPress={() => props.onMenuProject(group.title)} onTip={row.setTip} />
+            </View>
+          ) : (
+            <>
+              {collapsed && summaryKind(group.items.map((x) => x.status)) !== "none" ? (
+                <Dot kind={summaryKind(group.items.map((x) => x.status))} colors={colors} />
+              ) : null}
+            </>
+          )}
+          {row.tip ? <TipBubble text={row.tip} colors={colors} /> : null}
+        </Pressable>
+      ) : null}
+      {collapsed
+        ? null
+        : (layered ? bucketByWorkspace(items) : [{ key: "", name: "", items }]).flatMap((bucket) => [
+            layered ? <WorkspaceHeader key={`ws:${bucket.key}`} name={bucket.name} count={bucket.items.length} colors={colors} /> : null,
+            ...bucket.items.map((session) => (
+            <SessionRow
+              key={session.id}
+              session={session}
+              mode={mode}
+              projectHidden={projectHidden}
+              view={view}
+              style={props.styles.session}
+              now={props.now}
+              compact={props.compact}
+              busy={props.busyId === session.id}
+              selected={props.activeId === session.id}
+              liveRef={props.liveById.get(session.id)}
+              manual={manualSessions}
+              reorder={sessionReorder}
+              ids={sessionIds}
+              onOpen={props.onOpen}
+              onPin={props.onPinSession}
+              onHide={props.onHideSession}
+              onMove={props.onMoveSession}
+              onMenu={props.onMenuSession}
+            />
+            )),
+          ])}
+      {sessionReorder.drag?.line != null ? (
+        <DropLine y={sessionReorder.drag.line} left={INDENT} color={colors.accent} />
+      ) : null}
+      {!collapsed && mode !== "pinned" && group.items.length > GROUP_LIMIT ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={expanded ? `收起 ${group.title}` : `显示更多 ${group.title}`}
+          onPress={props.onMore}
+          style={{ paddingLeft: INDENT, paddingVertical: 4 }}
+        >
+          <Text style={{ color: muted, fontSize: 11 }}>{expanded ? "收起" : `显示更多（${hidden}）`}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** A workspace's caption inside a project: its icon sits under the project icon, its name lines up with the sessions below. */
+function WorkspaceHeader({ name, count, colors }: { name: string; count: number; colors: PluginSidebarViewProps["theme"]["colors"] }) {
+  const mark = 11;
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        height: 22,
+        paddingLeft: PAD + (ICON - mark) / 2,
+        paddingRight: 8,
+        marginTop: 2,
+      }}
+    >
+      <Icon name="Layers" size={mark} color={colors.foregroundMuted} />
+      <Text
+        numberOfLines={1}
+        style={{ flexShrink: 1, marginLeft: INDENT - (PAD + (ICON - mark) / 2) - mark, color: colors.foregroundMuted, fontSize: 11, fontWeight: "600" }}
+      >
+        {name}
+      </Text>
+      <Text style={{ marginLeft: 6, color: colors.foregroundMuted, fontSize: 11, opacity: 0.7 }}>{count}</Text>
+    </View>
+  );
+}
+
+export function SessionRow({
+  session,
+  mode,
+  projectHidden,
+  view,
+  style,
+  now,
+  compact,
+  busy,
+  selected,
+  liveRef,
+  manual,
+  reorder,
+  ids,
+  onOpen,
+  onPin,
+  onHide,
+  onMove,
+  onMenu,
+}: {
+  session: Session;
+  mode: Mode;
+  projectHidden: boolean;
+  view: PluginSidebarViewProps;
+  style: TitleStyle;
+  now: number;
+  compact: boolean;
+  busy: boolean;
+  selected: boolean;
+  liveRef: AgentRef | undefined;
+  manual: boolean;
+  reorder: Reorder;
+  ids: readonly string[];
+  onOpen: (session: Session) => void;
+  onPin: (id: string) => void;
+  onHide: (id: string) => void;
+  onMove: (id: string, direction: -1 | 1) => void;
+  onMenu: (id: string) => void;
+}) {
+  const { colors } = view.theme;
+  const refs = useContext(RowRefs);
+  const rowRef = useCallback(
+    (node: unknown) => {
+      if (!refs) return;
+      if (node) refs.set(session.id, node);
+      else refs.delete(session.id);
+    },
+    [refs, session.id],
+  );
+  const row = useRowHover(`s:${mode}:${session.id}`, compact);
+  const dragging = reorder.drag?.id === session.id ? reorder.drag : null;
+  const title = `${busy ? "恢复中… " : ""}${session.title}`;
+  const muted = colors.foregroundMuted;
+  const canUnhide = mode === "hidden" && !projectHidden;
+  const hasTools = true;
+  const showTools = hasTools && (row.showTools || dragging !== null);
+  return (
+    <Pressable
+      ref={rowRef}
+      accessibilityRole="button"
+      accessibilityLabel={`打开 ${session.title}`}
+      onPress={() => {
+        if (reorder.recentlyDragged()) return;
+        onOpen(session);
+      }}
+      {...sessionRowProps(session.id)}
+      onLongPress={compact ? () => onMenu(session.id) : undefined}
+      onLayout={reorder.layout(session.id)}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        ...(compact ? { minHeight: rowHeight(style, true), paddingVertical: 4 } : { height: rowHeight(style) }),
+        paddingLeft: INDENT,
+        paddingRight: 8,
+        backgroundColor: dragging ? colors.surface2 : selected ? tint(colors.foreground, SELECTED_ALPHA, colors.surface2) : row.hovered ? tint(colors.foreground, HOVER_ALPHA, colors.surface2) : undefined,
+        zIndex: dragging ? 60 : row.tip ? 30 : 0,
+        ...(dragging ? { transform: [{ translateY: dragging.dy }], opacity: 0.95, borderWidth: 1, borderColor: colors.border } : {}),
+      }}
+      {...row.hover}
+    >
+      {liveRef ? <LiveDot agentRef={liveRef} colors={colors} /> : <Dot kind={dotKind(session.status)} colors={colors} />}
+      <View style={{ marginRight: 5 }}>
+        <ProviderIcon provider={session.provider} size={12} color={muted} />
+      </View>
+      {compact ? (
+        <View style={{ flex: 1 }}>
+          <Text numberOfLines={2} style={{ color: style.color, fontSize: style.size, lineHeight: lineHeightFor(style.size) }}>
+            {title}
+          </Text>
+          <Text numberOfLines={1} style={{ color: muted, fontSize: 11 }}>
+            {[formatTime(session.lastActivityAt, now), mode === "pinned" ? session.group : ""].filter(Boolean).join(" · ")}
+          </Text>
+        </View>
+      ) : (
+        <MarqueeText text={title} hovered={row.hovered} style={{ color: style.color, fontSize: style.size, lineHeight: lineHeightFor(style.size) }} />
+      )}
+      {mode === "pinned" && !compact ? (
+        <Text numberOfLines={1} style={{ color: muted, fontSize: 11, marginLeft: 6, maxWidth: 72 }}>
+          {session.group}
+        </Text>
+      ) : null}
+      {showTools ? (
+        <View style={{ flexDirection: "row", alignItems: "center", marginLeft: 4 }}>
+          {manual && !compact ? <Grip color={muted} size={TOOL_HEIGHT} handlers={reorder.handlers(session.id, ids)} /> : null}
+          {manual && compact ? (
+            <Arrows color={muted} onUp={() => onMove(session.id, -1)} onDown={() => onMove(session.id, 1)} onTip={row.setTip} />
+          ) : null}
+          {mode === "hidden" ? (
+            canUnhide ? <Tool icon="Undo2" label="取消隐藏" color={muted} onPress={() => onHide(session.id)} onTip={row.setTip} /> : null
+          ) : (
+            <>
+              <Tool
+                icon="Pin"
+                solid={mode === "pinned"}
+                label={mode === "pinned" ? "取消置顶" : "置顶"}
+                color={mode === "pinned" ? colors.foreground : muted}
+                onPress={() => onPin(session.id)}
+                onTip={row.setTip}
+              />
+              <Tool icon="EyeOff" label="从侧边栏隐藏" color={muted} onPress={() => onHide(session.id)} onTip={row.setTip} />
+            </>
+          )}
+          <Tool icon="MoreHorizontal" label="更多" color={muted} onPress={() => onMenu(session.id)} onTip={row.setTip} />
+        </View>
+      ) : compact ? null : (
+        <Text style={{ color: muted, fontSize: 11, marginLeft: 8 }}>{formatTime(session.lastActivityAt, now)}</Text>
+      )}
+      {row.tip ? <TipBubble text={row.tip} colors={colors} /> : null}
+    </Pressable>
+  );
+}

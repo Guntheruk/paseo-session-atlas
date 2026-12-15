@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DEFAULT_FILTER, formatWhen, groupThreads, importable, pruneSelection, summarize, summaryText, toggle, toggleAll, visibleThreads } from "../client/import-model.ts";
+import { DEFAULT_FILTER, formatWhen, groupThreads, importable, pruneSelection, summarize, summaryText, toggle, toggleAll, visibleThreads } from "../client/model/import-model.ts";
 import type { CodexThread } from "../shared/codex-import.ts";
 
 const t = (id: string, over: Partial<CodexThread> = {}): CodexThread => ({ id, name: `会话 ${id}`, cwd: "/p", mappedCwd: "/p", project: "P", group: "P", projectAdded: 0, recencyMs: 1, branch: "", archived: false, kind: "user", cwdExists: true, agentId: null, ...over });
@@ -82,7 +82,7 @@ describe("formatWhen", () => {
   });
 });
 
-import { defaultRepairSelection, repairRequests, repairSummary } from "../client/import-model.ts";
+import { defaultRepairSelection, repairRequests, repairSummary } from "../client/model/import-model.ts";
 
 describe("repair", () => {
   const rows = [
@@ -115,7 +115,7 @@ describe("repair", () => {
   });
 });
 
-import { batchNames, batchTitle, remaining, undoSummary } from "../client/import-model.ts";
+import { batchNames, batchTitle, remaining, undoSummary } from "../client/model/import-model.ts";
 
 describe("log display", () => {
   const at = new Date(2026, 11, 16, 9, 5).getTime();
@@ -143,7 +143,7 @@ describe("log display", () => {
   });
 });
 
-import { missingCount, missingDirs } from "../client/import-model.ts";
+import { missingCount, missingDirs } from "../client/model/import-model.ts";
 
 describe("missing directories", () => {
   const list = [

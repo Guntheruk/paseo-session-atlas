@@ -2,8 +2,8 @@ import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, Modal, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
-import { HOVER_ALPHA, SELECTED_ALPHA, tint } from "./tint.ts";
-import { notProjectNames, renamedProjects, ruleCount, type Rules } from "./rules.ts";
+import { HOVER_ALPHA, SELECTED_ALPHA, tint } from "../model/tint.ts";
+import { notProjectNames, renamedProjects, ruleCount, type Rules } from "../model/rules.ts";
 
 type Theme = PluginSidebarViewProps["theme"];
 

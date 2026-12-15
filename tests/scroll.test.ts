@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { scrollToRow } from "../client/scroll.ts";
+import { scrollToRow } from "../client/model/scroll.ts";
 
 describe("scrollToRow", () => {
   test("a row that is not drawn yet cannot be scrolled to, so the caller tries again", () => {

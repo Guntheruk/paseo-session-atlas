@@ -100,7 +100,11 @@ paseo plugin install https://github.com/<your-user>/<your-repo>.git
 ├── index.server.ts           # 服务端插件入口（RPC + Hook + 主机级设置注册）
 ├── paseo-plugin.json         # Paseo 插件清单
 ├── OVERVIEW.md               # 插件市场简介
-├── client/                   # 客户端 UI 组件与纯逻辑（模型、解析、规则、搜索、缓存等）
+├── client/                   # 客户端分层目录
+│   ├── model/                # 纯数据模型、业务规则与加载编排（高单测覆盖）
+│   ├── hooks/                # React Hooks（如 use-sessions.ts）
+│   ├── components/           # 侧边栏视图、行组件、基础控件与弹层菜单
+│   └── screens/              # 插件设置页（外观 / 新建 workspace / 归档守护）
 ├── server/                   # 服务端逻辑（Codex 导入、RPC、归档守护、重命名同步、策略 Hook）
 ├── shared/                   # 客户端/服务端共享的 RPC 定义、Settings Schema 与纯工具
 ├── tests/                    # Node 原生单元测试（node:test）

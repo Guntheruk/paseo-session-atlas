@@ -10,8 +10,8 @@ import {
   SettingsSelect,
   SettingsSwitch,
 } from "@getpaseo/plugin/client/ui";
-import { preferences, type SidebarSettings } from "../shared/preferences.ts";
-import { SELECTED_ALPHA, tint } from "./tint.ts";
+import { preferences, type SidebarSettings } from "../../shared/preferences.ts";
+import { SELECTED_ALPHA, tint } from "../model/tint.ts";
 import {
   DEFAULT_APPEARANCE,
   MAX_GAP,
@@ -24,7 +24,7 @@ import {
   parseColor,
   resolveStyles,
   type TitleStyle,
-} from "./appearance.ts";
+} from "../model/appearance.ts";
 
 type Level = "zone" | "project" | "session";
 

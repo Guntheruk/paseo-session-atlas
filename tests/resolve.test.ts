@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { OTHER } from "../client/model.ts";
-import { buildRegistry, normalizeName, resolveGroup, type ResolveInput } from "../client/resolve.ts";
+import { OTHER } from "../client/model/model.ts";
+import { buildRegistry, normalizeName, resolveGroup, type ResolveInput } from "../client/model/resolve.ts";
 
 const ENV = "/Users/kevin/Documents/ChatGPT/环境配置";
 const PT = "/Users/kevin/Documents/ChatGPT/PT-002";

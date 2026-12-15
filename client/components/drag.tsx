@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { PanResponder, View, type GestureResponderHandlers, type LayoutChangeEvent } from "react-native";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { createClickGuard, dropIndex, dropLineY, type Box } from "./order.ts";
+import { createClickGuard, dropIndex, dropLineY, type Box } from "../model/order.ts";
 
 export interface DragState {
   id: string;

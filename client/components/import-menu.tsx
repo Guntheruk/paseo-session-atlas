@@ -3,11 +3,11 @@ import { Pressable, Text, View } from "react-native";
 import { useSettings, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { FixedBody, FixedModal } from "./fixed-body.tsx";
-import type { CodexThread, LogBatch, RepairItem } from "../shared/codex-import.ts";
-import { addMap, importPathsSettings, mapError, removeMap, type PathMap } from "../shared/import-paths.ts";
-import { batchNames, batchTitle, DEFAULT_FILTER, defaultRepairSelection, formatWhen, groupThreads, importable, missingCount, missingDirs, pruneSelection, remaining, repairRequests, repairSummary, summaryText, toggle, toggleAll, undoSummary, visibleThreads, type ImportResult, type UndoResultLike } from "./import-model.ts";
+import type { CodexThread, LogBatch, RepairItem } from "../../shared/codex-import.ts";
+import { addMap, importPathsSettings, mapError, removeMap, type PathMap } from "../../shared/import-paths.ts";
+import { batchNames, batchTitle, DEFAULT_FILTER, defaultRepairSelection, formatWhen, groupThreads, importable, missingCount, missingDirs, pruneSelection, remaining, repairRequests, repairSummary, summaryText, toggle, toggleAll, undoSummary, visibleThreads, type ImportResult, type UndoResultLike } from "../model/import-model.ts";
 import { Divider, MenuRow, MenuSection } from "./menus.tsx";
-import { HOVER_ALPHA, tint } from "./tint.ts";
+import { HOVER_ALPHA, tint } from "../model/tint.ts";
 
 type Theme = PluginSidebarViewProps["theme"];
 

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { View, useWindowDimensions } from "react-native";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Modal, ScrollView } from "@getpaseo/plugin/client/ui";
-import { dialogBodyHeight } from "./dialog-size.ts";
+import { dialogBodyHeight } from "../model/dialog-size.ts";
 import { Divider } from "./menus.tsx";
 
 type Theme = PluginSidebarViewProps["theme"];

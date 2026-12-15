@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { organizationSchema } from "../shared/organization.ts";
-import { planMerge, planRename } from "../client/actions.ts";
-import { EMPTY_RULES, applyRules } from "../client/rules.ts";
+import { planMerge, planRename } from "../client/model/actions.ts";
+import { EMPTY_RULES, applyRules } from "../client/model/rules.ts";
 
 const org = organizationSchema.parse({ pinnedProjects: ["A"], hiddenProjects: ["H"], projectOrder: ["A", "B"], hiddenProjectOrder: ["H"] });
 

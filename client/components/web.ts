@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { scrollToRow } from "./scroll.ts";
+import { scrollToRow } from "../model/scroll.ts";
 
 interface ContextElement {
   addEventListener(type: string, listener: (event: ContextEvent) => void): void;

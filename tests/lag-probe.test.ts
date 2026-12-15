@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { startLagProbe } from "../client/lag-probe.ts";
+import { startLagProbe } from "../client/model/lag-probe.ts";
 
 describe("startLagProbe", () => {
   test("reports how long the thread was blocked, not the time that passed", async () => {

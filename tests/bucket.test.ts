@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { bucketByWorkspace, toSession } from "../client/model.ts";
+import { bucketByWorkspace, toSession } from "../client/model/model.ts";
 
 const s = (id: string, workspaceId: string | null, workspace: string, at: number) =>
   toSession({ id, workspaceId, lastActivityAt: new Date(at * 86400000).toISOString() }, "P", workspace);
@@ -35,7 +35,7 @@ describe("bucketByWorkspace", () => {
   });
 });
 
-import { summaryKind } from "../client/model.ts";
+import { summaryKind } from "../client/model/model.ts";
 
 describe("summaryKind", () => {
   test("a failure outranks running, running outranks idle", () => {

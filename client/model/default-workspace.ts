@@ -1,4 +1,4 @@
-import type { CodexProject } from "../shared/codex-projects.ts";
+import type { CodexProject } from "../../shared/codex-projects.ts";
 import { normalizeName } from "./resolve.ts";
 import { baseName, rootsOf, type Rules } from "./rules.ts";
 

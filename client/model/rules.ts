@@ -1,6 +1,6 @@
 import { NO_PROJECT } from "./model.ts";
 import { normalizeName } from "./resolve.ts";
-import type { RegistrySettings } from "../shared/registry.ts";
+import type { RegistrySettings } from "../../shared/registry.ts";
 
 export type Rules = RegistrySettings;
 

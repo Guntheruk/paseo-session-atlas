@@ -60,30 +60,43 @@ export function runTool(command: string, args: string[], spawn: Spawn = realSpaw
   });
 }
 
-function changePaseoTitle(command: string, id: string, name: string) {
-  return runTool(command, ["agent", "update", id, "--name", name]);
+export interface AgentRenameDeps {
+  findPaseo?: () => string | null;
+  findTool?: (name: string) => string | null;
+  runTool?: (command: string, args: string[]) => Promise<{ ok: boolean; error?: string }>;
+  renameClaude?: (sessionId: string, title: string) => Promise<void>;
+  setCodexName?: (codex: string, threadId: string, title: string) => Promise<void>;
 }
 
-export function registerAgentRename(server: PluginServerContext, codexCommand: () => Promise<string | null>) {
+export function registerAgentRename(server: PluginServerContext, codexCommand: () => Promise<string | null>, deps: AgentRenameDeps = {}) {
+  const locatePaseo = deps.findPaseo ?? (() => findPaseo(homedir(), process.env.PATH ?? "", { exists: (p) => existsSync(p) }));
+  const locateTool = deps.findTool ?? ((name: string) => findTool(name, homedir(), process.env.PATH ?? "", { exists: (p) => existsSync(p) }));
+  const execTool = deps.runTool ?? ((command: string, args: string[]) => runTool(command, args));
+  const renameClaude = deps.renameClaude ?? (async (sessionId: string, title: string) => renameClaudeSession(sessionId, title));
+  const renameCodex =
+    deps.setCodexName ??
+    ((codex: string, threadId: string, title: string) =>
+      setThreadName(codex, threadId, title, (cmd, args) => spawnProcess(cmd, args, { stdio: "pipe", env: process.env }) as unknown as ChildLike));
+
   server.handle(agentRename, async ({ id, name, provider, sessionId }) => {
     const invalid = titleError(name);
     if (invalid) return { ok: false, error: invalid };
-    const command = findPaseo(homedir(), process.env.PATH ?? "", { exists: (p) => existsSync(p) });
+    const command = locatePaseo();
     if (!command) return { ok: false, error: "找不到 paseo 命令行工具" };
-    const paseo = await changePaseoTitle(command, id, name.trim());
+    const paseo = await execTool(command, ["agent", "update", id, "--name", name.trim()]);
     if (!paseo.ok) return paseo;
     const sync = await syncProviderName({ provider, sessionId, name: name.trim() }, [
-      claudeRenamer(async (sessionId, title) => renameClaudeSession(sessionId, title)),
-      opencodeRenamer(async (sessionId, title) => {
-        const command = findTool("opencode", homedir(), process.env.PATH ?? "", { exists: (p) => existsSync(p) });
-        if (!command) throw new Error("找不到 opencode 命令行工具");
-        const done = await runTool(command, opencodeRenameArgs(sessionId, title));
+      claudeRenamer(renameClaude),
+      opencodeRenamer(async (sid, title) => {
+        const tool = locateTool("opencode");
+        if (!tool) throw new Error("找不到 opencode 命令行工具");
+        const done = await execTool(tool, opencodeRenameArgs(sid, title));
         if (!done.ok) throw new Error(done.error);
       }),
       codexRenamer(async (threadId, title) => {
         const codex = await codexCommand();
         if (!codex) throw new Error("找不到 codex 命令行工具");
-        await setThreadName(codex, threadId, title, (cmd, args) => spawnProcess(cmd, args, { stdio: "pipe", env: process.env }) as unknown as ChildLike);
+        await renameCodex(codex, threadId, title);
       }),
     ]);
     if (sync.status === "synced") return { ok: true, sync: "synced" as const };

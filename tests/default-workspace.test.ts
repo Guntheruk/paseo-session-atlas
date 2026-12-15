@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DEFAULT_KEY, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../client/default-workspace.ts";
-import { EMPTY_RULES, addRoot, renameProject } from "../client/rules.ts";
+import { DEFAULT_KEY, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../client/model/default-workspace.ts";
+import { EMPTY_RULES, addRoot, renameProject } from "../client/model/rules.ts";
 
 const ws = (id: string, directory: string, over: Partial<WorkspaceLite> = {}): WorkspaceLite => ({ id, name: "x", directory, kind: "directory", agents: 0, ...over });
 const known = [{ name: "Agent记忆方案", roots: ["/d/Agent记忆方案", "/w/kevin-brain"] }];

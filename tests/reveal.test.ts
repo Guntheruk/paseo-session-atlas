@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { buildLayout, EMPTY_STATE, GROUP_LIMIT, type LayoutState, type Session } from "../client/model.ts";
-import { locate, revealPlan, type Folding } from "../client/reveal.ts";
+import { buildLayout, EMPTY_STATE, GROUP_LIMIT, type LayoutState, type Session } from "../client/model/model.ts";
+import { locate, revealPlan, type Folding } from "../client/model/reveal.ts";
 
 const s = (id: string, group: string, at: number): Session => ({
   id, title: id, group, lastActivityAt: at, paseoArchived: false, workspaceId: null, workspace: "", sessionId: "", status: "", managed: false, provider: "codex", added: 0, cwd: "",

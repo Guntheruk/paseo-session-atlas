@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { haystack, matches, parseQuery, searchSessions, squash } from "../client/search.ts";
-import type { Session } from "../client/model.ts";
+import { haystack, matches, parseQuery, searchSessions, squash } from "../client/model/search.ts";
+import type { Session } from "../client/model/model.ts";
 
 const s = (id: string, over: Partial<Session> = {}): Session => ({
   id,
@@ -87,7 +87,7 @@ describe("searchSessions", () => {
   });
 });
 
-import { listing, RECENT_LIMIT } from "../client/search.ts";
+import { listing, RECENT_LIMIT } from "../client/model/search.ts";
 
 describe("listing", () => {
   const many = Array.from({ length: 60 }, (_, i) => s(`m${i}`, { title: `调研 ${i}`, group: `G${i % 3}`, lastActivityAt: i }));

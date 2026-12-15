@@ -1,4 +1,4 @@
-import { USER_KINDS, type CodexThread } from "../shared/codex-import.ts";
+import { USER_KINDS, type CodexThread } from "../../shared/codex-import.ts";
 
 export interface ImportFilter {
   query: string;

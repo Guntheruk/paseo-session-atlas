@@ -442,9 +442,26 @@ const fsLog = {
   },
 };
 
-export function registerCodexImport(server: PluginServerContext, codexCommand: () => Promise<string | null>) {
+export interface CodexImportDeps {
+  findPaseo?: () => string | null;
+  run?: Run;
+  openDb?: OpenDb;
+  unarchive?: (command: string, ids: string[]) => Promise<Array<{ threadId: string; ok: boolean; error?: string }>>;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export function registerCodexImport(server: PluginServerContext, codexCommand: () => Promise<string | null>, deps: CodexImportDeps = {}) {
   const codexHome = () => process.env.CODEX_HOME || join(homedir(), ".codex");
   const paseoHome = () => process.env.PASEO_HOME || join(homedir(), ".paseo");
+  const locatePaseo = deps.findPaseo ?? (() => findPaseo(homedir(), process.env.PATH ?? "", { exists: (p) => existsSync(p) }));
+  const execPaseo = deps.run ?? runPaseo;
+  const dbOpener = deps.openDb ?? openSqlite;
+  const doUnarchive =
+    deps.unarchive ??
+    ((command: string, ids: string[]) =>
+      unarchiveThreads(command, ids, (cmd, args) => spawnProcess(cmd, args, { stdio: "pipe", env: process.env }) as unknown as ChildLike));
+  const wait = deps.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+
   const store = () => new LogStore(join(paseoHome(), "plugin-data", "codex-sidebar", "import-log.json"), fsLog);
   const logStore = store();
   const paths = server.registerSettings(importPathsSettings);
@@ -452,7 +469,7 @@ export function registerCodexImport(server: PluginServerContext, codexCommand: (
     const state = await paths.read();
     return state.status === "ready" ? state.values.maps : [];
   };
-  const threadsNow = async () => readThreads(codexHome(), knownSessions(paseoHome()), env(), openSqlite, await maps());
+  const threadsNow = async () => readThreads(codexHome(), knownSessions(paseoHome()), env(), dbOpener, await maps());
   const env = (): Env => ({
     list: (d) => readdirSync(d),
     exists: (p) => existsSync(p),
@@ -471,16 +488,16 @@ export function registerCodexImport(server: PluginServerContext, codexCommand: (
     return { items: repairItems(threads, knownAgents(paseoHome())), ...(error ? { error } : {}) };
   });
   server.handle(codexRepair, async ({ items }) => {
-    const command = findPaseo(homedir(), process.env.PATH ?? "", { exists: (p) => existsSync(p) });
+    const command = locatePaseo();
     if (!command) return { results: items.map((i) => ({ threadId: i.threadId, ok: false, error: "找不到 paseo 命令行工具" })) };
     const { threads } = await threadsNow();
-    return { results: await repairThreads(items, threads, () => knownAgents(paseoHome()), command) };
+    return { results: await repairThreads(items, threads, () => knownAgents(paseoHome()), command, execPaseo) };
   });
   server.handle(codexImport, async ({ items }) => {
-    const command = findPaseo(homedir(), process.env.PATH ?? "", { exists: (p) => existsSync(p) });
+    const command = locatePaseo();
     if (!command) return { results: items.map((i) => ({ id: i.id, ok: false, error: "找不到 paseo 命令行工具" })) };
     const { threads } = await threadsNow();
-    const results = await importThreads(items, threads, command);
+    const results = await importThreads(items, threads, command, execPaseo);
     const known = knownSessions(paseoHome());
     const complete = results.map((r) => (r.ok && !r.agentId && known.get(r.id) ? { ...r, agentId: known.get(r.id) } : r));
     const batch = newBatch(complete, threads, `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, Date.now());
@@ -497,18 +514,18 @@ export function registerCodexImport(server: PluginServerContext, codexCommand: (
   server.handle(codexUndo, async ({ batchId }) => {
     const batch = logStore.read().batches.find((b) => b.id === batchId);
     if (!batch) return { results: [], error: "找不到这次导入的记录" };
-    const command = findPaseo(homedir(), process.env.PATH ?? "", { exists: (p) => existsSync(p) });
+    const command = locatePaseo();
     if (!command) return { results: [], error: "找不到 paseo 命令行工具" };
     const results = await undoBatch(batch, {
       paseo: command,
-      run: runPaseo,
+      run: execPaseo,
       threads: () => threadsNow(),
       restore: async (ids) => {
         const codex = await codexCommand();
         if (!codex) return ids.map((threadId) => ({ threadId, ok: false, error: "找不到 codex 命令行工具" }));
-        return unarchiveThreads(codex, ids, (cmd, args) => spawnProcess(cmd, args, { stdio: "pipe", env: process.env }) as unknown as ChildLike);
+        return doUnarchive(codex, ids);
       },
-      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      sleep: wait,
     });
     await logStore.update((log) => markUndone(log, batchId, results.filter((r) => r.ok).map((r) => r.threadId)));
     return { results };

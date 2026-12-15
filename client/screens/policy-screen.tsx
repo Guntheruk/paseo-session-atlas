@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { Text } from "react-native";
 import { useSettings, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { SettingsAction, SettingsCard, SettingsInput, SettingsRow, SettingsSection, SettingsSwitch, type SettingsInputHandle } from "@getpaseo/plugin/client/ui";
-import { DEFAULT_SCRATCH, scratchError } from "../shared/scratch.ts";
-import { workspacePolicySettings } from "../shared/workspace-policy.ts";
+import { DEFAULT_SCRATCH, scratchError } from "../../shared/scratch.ts";
+import { workspacePolicySettings } from "../../shared/workspace-policy.ts";
 
 export function PolicySettings({ theme }: PluginSurfaceProps) {
   const settings = useSettings(workspacePolicySettings);

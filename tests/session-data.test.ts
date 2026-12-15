@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { dataSignature, decodeCache, encodeCache, resolveSessions, type SessionData } from "../client/session-data.ts";
-import { EMPTY_RULES } from "../client/rules.ts";
+import { dataSignature, decodeCache, encodeCache, resolveSessions, type SessionData } from "../client/model/session-data.ts";
+import { EMPTY_RULES } from "../client/model/rules.ts";
 
 const data = (over: Partial<SessionData> = {}): SessionData => ({
   agents: [
@@ -51,7 +51,7 @@ describe("dataSignature", () => {
   });
 });
 
-import { knownTitles, updateChangesList } from "../client/session-data.ts";
+import { knownTitles, updateChangesList } from "../client/model/session-data.ts";
 
 describe("updateChangesList", () => {
   const known = knownTitles(data());

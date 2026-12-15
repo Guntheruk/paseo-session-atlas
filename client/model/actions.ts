@@ -1,4 +1,4 @@
-import type { OrganizationSettings } from "../shared/organization.ts";
+import type { OrganizationSettings } from "../../shared/organization.ts";
 import { mergeProject, renameError, renameInList, renameProject, type Rules } from "./rules.ts";
 
 export interface Plan {

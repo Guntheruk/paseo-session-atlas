@@ -1,8 +1,8 @@
 import type { PluginClientContext, PluginSidebarViewProps } from "@getpaseo/plugin/client";
-import { CodexSessions } from "./client/sessions.tsx";
-import { GuardSettings } from "./client/guard-screen.tsx";
-import { PolicySettings } from "./client/policy-screen.tsx";
-import { StyleSettings } from "./client/settings-screen.tsx";
+import { CodexSessions } from "./client/components/sessions.tsx";
+import { GuardSettings } from "./client/screens/guard-screen.tsx";
+import { PolicySettings } from "./client/screens/policy-screen.tsx";
+import { StyleSettings } from "./client/screens/settings-screen.tsx";
 
 export default function contribute(client: PluginClientContext) {
   function View(view: PluginSidebarViewProps) {

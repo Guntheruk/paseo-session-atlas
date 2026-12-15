@@ -22,7 +22,7 @@ import {
   lastActive,
   type Session,
   type ZoneSorts,
-} from "../client/model.ts";
+} from "../client/model/model.ts";
 
 const buildGroups = (
   sessions: readonly Session[],
@@ -431,7 +431,7 @@ import {
   parseColor,
   pickColor,
   resolveStyles,
-} from "../client/appearance.ts";
+} from "../client/model/appearance.ts";
 
 describe("parseColor", () => {
   test("accepts 3 and 6 digit hex in any case and normalizes", () => {
@@ -508,8 +508,8 @@ describe("resolveStyles", () => {
   });
 });
 
-import { dropIndex, dropLineY, placeInOrder, type Box } from "../client/order.ts";
-import { MAX_GAP, TOOL_HEIGHT, clampGap, rowHeight } from "../client/appearance.ts";
+import { dropIndex, dropLineY, placeInOrder, type Box } from "../client/model/order.ts";
+import { MAX_GAP, TOOL_HEIGHT, clampGap, rowHeight } from "../client/model/appearance.ts";
 
 describe("row spacing", () => {
   test("defaults keep the current row heights", () => {
@@ -599,8 +599,8 @@ describe("placeInOrder", () => {
   });
 });
 
-import { CLICK_GUARD_MS, createClickGuard } from "../client/order.ts";
-import { HoverStore } from "../client/hover.ts";
+import { CLICK_GUARD_MS, createClickGuard } from "../client/model/order.ts";
+import { HoverStore } from "../client/components/hover.ts";
 
 describe("click guard", () => {
   test("inactive until a drag begins, held during it, and for a moment after it ends", () => {
@@ -694,9 +694,9 @@ describe("HoverStore: one hover and one tooltip for the whole list", () => {
   });
 });
 
-import { ORG_DEFAULTS, hasOrganization, pickOrg, planMigration } from "../client/organization.ts";
-import { TOUCH_ROW, TOUCH_TOOL } from "../client/appearance.ts";
-import { makeCompare } from "../client/model.ts";
+import { ORG_DEFAULTS, hasOrganization, pickOrg, planMigration } from "../client/model/organization.ts";
+import { TOUCH_ROW, TOUCH_TOOL } from "../client/model/appearance.ts";
+import { makeCompare } from "../client/model/model.ts";
 
 describe("organization migration (device -> host, once)", () => {
   const withData = { ...ORG_DEFAULTS, pinnedSessions: ["a"], archived: ["b"] };

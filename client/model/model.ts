@@ -1,4 +1,4 @@
-import { PINNED_GROUP } from "../shared/constants.ts";
+import { PINNED_GROUP } from "../../shared/constants.ts";
 
 export { PINNED_GROUP };
 export const NO_PROJECT = "(无项目)";

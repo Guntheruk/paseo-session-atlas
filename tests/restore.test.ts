@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { restoreAgent, RestoreError } from "../client/restore.ts";
+import { restoreAgent, RestoreError } from "../client/model/restore.ts";
 
 interface MockSetup {
   agent?: {

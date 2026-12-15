@@ -3,10 +3,10 @@ import { Pressable, Text, View } from "react-native";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { TextInput } from "@getpaseo/plugin/client/ui";
 import { FixedBody, FixedModal } from "./fixed-body.tsx";
-import { formatTime, type Session } from "./model.ts";
-import { listing, RESULT_LIMIT } from "./search.ts";
+import { formatTime, type Session } from "../model/model.ts";
+import { listing, RESULT_LIMIT } from "../model/search.ts";
 import { MenuSection } from "./menus.tsx";
-import { HOVER_ALPHA, SELECTED_ALPHA, tint } from "./tint.ts";
+import { HOVER_ALPHA, SELECTED_ALPHA, tint } from "../model/tint.ts";
 
 type Theme = PluginSidebarViewProps["theme"];
 

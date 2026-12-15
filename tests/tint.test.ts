@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { tint } from "../client/tint.ts";
+import { tint } from "../client/model/tint.ts";
 
 describe("tint", () => {
   test("reads hex, short hex and rgb colours", () => {

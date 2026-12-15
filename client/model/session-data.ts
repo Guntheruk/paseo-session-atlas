@@ -1,4 +1,4 @@
-import type { CodexProject } from "../shared/codex-projects.ts";
+import type { CodexProject } from "../../shared/codex-projects.ts";
 import { toSession, type AgentLike, type Session } from "./model.ts";
 import { buildRegistry, resolveGroup, type WorkspaceInfo } from "./resolve.ts";
 import { applyRules, movedTo, type Rules } from "./rules.ts";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { withTimeout } from "../client/timeout.ts";
+import { withTimeout } from "../client/model/timeout.ts";
 
 describe("withTimeout", () => {
   test("passes through a result that arrives in time", async () => {

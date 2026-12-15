@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DIALOG_MAX, DIALOG_MIN, dialogBodyHeight } from "../client/dialog-size.ts";
+import { DIALOG_MAX, DIALOG_MIN, dialogBodyHeight } from "../client/model/dialog-size.ts";
 
 describe("dialogBodyHeight", () => {
   test("is a share of the window in between", () => {

@@ -1,11 +1,9 @@
-import { getPaseoClient, type PluginClientContext } from "@getpaseo/plugin/client";
-import { codexProjects, type CodexProject } from "../shared/codex-projects.ts";
-import { scratchInfo } from "../shared/scratch.ts";
+import type { PluginClientContext } from "@getpaseo/plugin/client";
+import { codexProjects, type CodexProject } from "../../shared/codex-projects.ts";
+import { scratchInfo } from "../../shared/scratch.ts";
 import type { AgentLike } from "./model.ts";
 import type { WorkspaceInfo } from "./resolve.ts";
 import type { SessionData } from "./session-data.ts";
-
-export { resolveSessions, type SessionData } from "./session-data.ts";
 
 /** The most the host accepts per page; more sessions than this are read page after page. */
 const PAGE = 200;
@@ -16,6 +14,33 @@ export interface Statics {
   scratch: string;
 }
 
+export interface PaseoDataClient {
+  workspaces: {
+    list(input: Record<string, never>): Promise<{
+      entries: Array<{
+        id: string;
+        projectDisplayName: string;
+        projectRootPath: string;
+        workspaceDirectory?: string | null;
+        name: string;
+        workspaceKind?: string;
+        metadata?: Record<string, unknown> | null;
+      }>;
+    }>;
+  };
+  agents: {
+    list(input: {
+      filter: { includeArchived: boolean; excludeSubagents: boolean };
+      sort: Array<{ key: "updated_at"; direction: "desc" }>;
+      page: { limit: number; cursor?: string };
+      signal: AbortSignal;
+    }): Promise<{
+      entries: Array<{ agent: AgentLike }>;
+      pageInfo: { hasMore: boolean; nextCursor?: string | null };
+    }>;
+  };
+}
+
 export interface LoadOptions {
   statics?: Statics | null;
   /** Called with the active sessions as soon as they, the workspaces and the statics are in, before the full list. */
@@ -24,16 +49,16 @@ export interface LoadOptions {
 }
 
 /** A trivial request to the plugin's own server side: how long one round trip takes when there is nothing to compute. */
-export async function pingHost(client: PluginClientContext): Promise<number> {
+export async function pingHost(client: Pick<PluginClientContext, "rpc">): Promise<number> {
   const started = Date.now();
   await client.rpc(scratchInfo, {}).catch(() => undefined);
   return Date.now() - started;
 }
 
 /** Workspace id to its Paseo project; an unreadable list only costs the workspace-based hint. */
-async function loadWorkspaces(hostId: string): Promise<[string, WorkspaceInfo][]> {
+async function loadWorkspaces(paseo: PaseoDataClient): Promise<[string, WorkspaceInfo][]> {
   try {
-    const result = await getPaseoClient(hostId).workspaces.list({});
+    const result = await paseo.workspaces.list({});
     return result.entries.map((w): [string, WorkspaceInfo] => [
       w.id,
       {
@@ -50,7 +75,7 @@ async function loadWorkspaces(hostId: string): Promise<[string, WorkspaceInfo][]
   }
 }
 
-async function loadStatics(client: PluginClientContext): Promise<Statics> {
+async function loadStatics(client: Pick<PluginClientContext, "rpc">): Promise<Statics> {
   const [known, scratch] = await Promise.all([
     client.rpc(codexProjects, {}).then((r) => r.projects, (): CodexProject[] => []),
     client.rpc(scratchInfo, {}).then((r) => r.path, () => ""),
@@ -58,12 +83,12 @@ async function loadStatics(client: PluginClientContext): Promise<Statics> {
   return { known, scratch };
 }
 
-async function listAgents(hostId: string, includeArchived: boolean, signal: AbortSignal): Promise<AgentLike[]> {
+async function listAgents(paseo: PaseoDataClient, includeArchived: boolean, signal: AbortSignal): Promise<AgentLike[]> {
   const agents: AgentLike[] = [];
   let cursor: string | undefined;
   const seen = new Set<string>();
   do {
-    const page = await getPaseoClient(hostId).agents.list({
+    const page = await paseo.agents.list({
       filter: { includeArchived, excludeSubagents: true },
       sort: [{ key: "updated_at", direction: "desc" }],
       page: { limit: PAGE, ...(cursor ? { cursor } : {}) },
@@ -81,16 +106,21 @@ async function listAgents(hostId: string, includeArchived: boolean, signal: Abor
  * Everything is requested at once, so the wait is one round trip and not five. The active sessions
  * are small and usually arrive first; they are handed over early so something can be drawn.
  */
-export async function loadSessionData(client: PluginClientContext, hostId: string, signal: AbortSignal, options: LoadOptions = {}): Promise<SessionData | null> {
+export async function loadSessionDataWith(
+  client: Pick<PluginClientContext, "rpc">,
+  paseo: PaseoDataClient,
+  signal: AbortSignal,
+  options: LoadOptions = {},
+): Promise<SessionData | null> {
   const timed = async <T>(step: string, work: Promise<T>): Promise<T> => {
     const started = Date.now();
     const result = await work;
     options.onTiming?.(step, Date.now() - started);
     return result;
   };
-  const active = timed("活动会话", listAgents(hostId, false, signal));
-  const everything = timed("全部会话", listAgents(hostId, true, signal));
-  const workspaces = timed("workspace", loadWorkspaces(hostId));
+  const active = timed("活动会话", listAgents(paseo, false, signal));
+  const everything = timed("全部会话", listAgents(paseo, true, signal));
+  const workspaces = timed("workspace", loadWorkspaces(paseo));
   const statics = options.statics ? Promise.resolve(options.statics) : timed("项目清单", loadStatics(client));
 
   let finished = false;

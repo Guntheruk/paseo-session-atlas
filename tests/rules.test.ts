@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { NO_PROJECT } from "../client/model.ts";
+import { NO_PROJECT } from "../client/model/model.ts";
 import {
   EMPTY_RULES,
   addAlias,
@@ -19,7 +19,7 @@ import {
   rootError,
   rootsOf,
   setNotProject,
-} from "../client/rules.ts";
+} from "../client/model/rules.ts";
 
 describe("rename", () => {
   test("shows the new name and keeps the original reachable", () => {
@@ -117,7 +117,7 @@ describe("renameInList", () => {
   });
 });
 
-import { clearMove, moveSession, movedTo } from "../client/rules.ts";
+import { clearMove, moveSession, movedTo } from "../client/model/rules.ts";
 
 describe("moving a session by hand", () => {
   test("shows the target under its display name and can be cleared", () => {
@@ -137,7 +137,7 @@ describe("moving a session by hand", () => {
   });
 });
 
-import { notProjectNames, pruneMoves, renamedProjects, restoreName, ruleCount } from "../client/rules.ts";
+import { notProjectNames, pruneMoves, renamedProjects, restoreName, ruleCount } from "../client/model/rules.ts";
 
 describe("rule overview helpers", () => {
   test("lists renames and restores the original name", () => {

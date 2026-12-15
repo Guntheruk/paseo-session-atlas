@@ -1,5 +1,5 @@
 import { NO_PROJECT, OTHER } from "./model.ts";
-import type { CodexProject } from "../shared/codex-projects.ts";
+import type { CodexProject } from "../../shared/codex-projects.ts";
 
 export interface WorkspaceInfo {
   projectName: string;

@@ -10,7 +10,7 @@ import {
   SettingsSelect,
   SettingsSwitch,
 } from "@getpaseo/plugin/client/ui";
-import { guardSettings } from "../shared/guard.ts";
+import { guardSettings } from "../../shared/guard.ts";
 
 type Values = { enabled: boolean; scope: "imported" | "all"; codexPath: string };
 
