@@ -1,6 +1,6 @@
 # 项目注册表设计（R1 起）
 
-状态：设计定稿，尚未实现。位置为本地文档，未写入 kevin-brain（需用户许可）。
+状态：R1–R4 已实施并随插件正式命名为 `session-atlas`（Session Atlas）上线；R5/R6 待后续立项。位置为仓库内 `docs/project-registry-design.md`。
 
 ## 决定
 - 存放：第一阶段由插件自有（Paseo 主机级设置，schema 中立、带版本号、可导出）。AgentsView 作为辅助校准来源，只读。
@@ -88,3 +88,10 @@ R6 AgentsView fork 采纳注册表并新增 starred_projects（单独立项）
 - 首次安装无缓存时：先显示活动会话，计数在全部到齐后才显示，顶部提示“正在加载更多会话…”。
 - 未做（优先级低，只影响首次安装的那一次）：首屏直接用 App 已同步的活动会话（零请求）。
 - 排查工具：设置 → 外观 → 显示加载耗时（默认关）。
+
+## 工程化与正式命名状态（2026-12-16）
+- 正式命名：插件 ID 迁移为 `session-atlas`（展示名 `Session Atlas`，包名/仓库名 `paseo-session-atlas`），默认 workspace 元数据键升级为 `session-atlas`（兼容读取旧 `codex-sidebar` 键），重复标记键升级为 `session-atlas-duplicate`，导入日志路径升级为 `plugin-data/session-atlas/import-log.json`（兼容回退读取旧 `codex-sidebar` 路径）。
+- 跨 Agent 重命名同步：已扩展支持 Codex（`codex app-server`）、Claude Code（会话 JSONL）、OpenCode CLI。
+- 客户端目录分层与拆分：`client/` 整理为 `model/`、`hooks/`、`components/`、`screens/`，原 `sessions.tsx` 拆分为 `use-sessions.ts`、`session-controls.tsx`、`session-rows.tsx` 与 `sessions.tsx`。
+- 国际化（i18n）：接入 Paseo 原生 `defineTranslations` / `useTranslation`（`en` 与 `zh-CN`），覆盖侧边栏、3 个设置页、搜索弹窗、项目/会话/规则菜单、Codex 导入弹窗以及系统分组 `(无项目)`/`其他` 的展示层映射；提供双语 `OVERVIEW.md` / `OVERVIEW.zh-CN.md` 与 `README.md` / `README.zh-CN.md`。
+- 工程基线：MIT `LICENSE`、GitHub Actions CI、406 项原生 `node:test` 单元测试（含 i18n 键/占位符一致性校验）。
