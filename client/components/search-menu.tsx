@@ -7,7 +7,7 @@ import { formatTime, type Session } from "../model/model.ts";
 import { listing, RESULT_LIMIT } from "../model/search.ts";
 import { MenuSection } from "./menus.tsx";
 import { HOVER_ALPHA, SELECTED_ALPHA, tint } from "../model/tint.ts";
-import { useT } from "../i18n.ts";
+import { displayGroup, useT } from "../i18n.ts";
 
 type Theme = PluginSidebarViewProps["theme"];
 
@@ -119,7 +119,7 @@ export function SearchMenu(props: SearchMenuProps) {
         }
       >
         {shown.groups.map((group) => (
-          <MenuSection key={group.key} title={t("search.groupTitle", { title: group.title, count: group.items.length })} theme={theme}>
+          <MenuSection key={group.key} title={t("search.groupTitle", { title: displayGroup(group.title, t), count: group.items.length })} theme={theme}>
             {group.items.map((session) => (
               <Result
                 key={session.id}

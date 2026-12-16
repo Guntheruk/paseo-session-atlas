@@ -24,7 +24,7 @@ import { MarqueeText } from "./marquee.tsx";
 import { solidPin } from "./icons.ts";
 import { sessionRowProps } from "./web.ts";
 import { Arrows, Choice, Dot, GAP, ICON, INDENT, LiveDot, PAD, RowRefs, TipBubble, Tool } from "./session-controls.tsx";
-import { useT } from "../i18n.ts";
+import { displayGroup, useT } from "../i18n.ts";
 
 export function Zone({
   view,
@@ -152,6 +152,7 @@ export function GroupView(props: GroupProps) {
   const { group, mode, view, collapsed, expanded } = props;
   const { colors } = view.theme;
   const row = useRowHover(`g:${mode}:${group.title}`, props.compact);
+  const groupTitle = displayGroup(group.title, t);
   const { items, hidden } = mode === "pinned" ? { items: group.items, hidden: 0 } : visibleItems(group, expanded);
   const projectHidden = "projectHidden" in group && group.projectHidden;
   const muted = colors.foregroundMuted;
@@ -175,7 +176,7 @@ export function GroupView(props: GroupProps) {
       {showHeader ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={collapsed ? t("sidebar.expand", { name: group.title }) : t("sidebar.collapse", { name: group.title })}
+          accessibilityLabel={collapsed ? t("sidebar.expand", { name: groupTitle }) : t("sidebar.collapse", { name: groupTitle })}
           onPress={() => {
             if (props.projectDrag?.reorder.recentlyDragged()) return;
             props.onToggle();
@@ -197,7 +198,7 @@ export function GroupView(props: GroupProps) {
             numberOfLines={1}
             style={{ flexShrink: 1, marginLeft: GAP, color: project.color, fontSize: project.size, lineHeight: lineHeightFor(project.size), fontWeight: "700" }}
           >
-            {group.title}
+            {groupTitle}
           </Text>
           {props.showCount ? <Text style={{ marginLeft: 4, color: muted, fontSize: Math.max(11, project.size - 1) }}>{`(${group.items.length})`}</Text> : null}
           {group.pinned && mode === "normal" ? (
@@ -278,7 +279,7 @@ export function GroupView(props: GroupProps) {
       {!collapsed && mode !== "pinned" && group.items.length > GROUP_LIMIT ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={expanded ? t("sidebar.collapse", { name: group.title }) : t("sidebar.expandMore", { count: hidden })}
+          accessibilityLabel={expanded ? t("sidebar.collapse", { name: groupTitle }) : t("sidebar.expandMore", { count: hidden })}
           onPress={props.onMore}
           style={{ paddingLeft: INDENT, paddingVertical: 4 }}
         >
@@ -406,7 +407,7 @@ export function SessionRow({
             {title}
           </Text>
           <Text numberOfLines={1} style={{ color: muted, fontSize: 11 }}>
-            {[formatTime(session.lastActivityAt, now), mode === "pinned" ? session.group : ""].filter(Boolean).join(" · ")}
+            {[formatTime(session.lastActivityAt, now), mode === "pinned" ? displayGroup(session.group, t) : ""].filter(Boolean).join(" · ")}
           </Text>
         </View>
       ) : (
@@ -414,7 +415,7 @@ export function SessionRow({
       )}
       {mode === "pinned" && !compact ? (
         <Text numberOfLines={1} style={{ color: muted, fontSize: 11, marginLeft: 6, maxWidth: 72 }}>
-          {session.group}
+          {displayGroup(session.group, t)}
         </Text>
       ) : null}
       {showTools ? (
