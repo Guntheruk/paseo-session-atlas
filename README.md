@@ -1,142 +1,135 @@
 # Session Atlas (Paseo Plugin)
 
-面向 [Paseo](https://paseo.sh) 的项目制多 Agent 会话侧边栏插件（Plugin ID: `session-atlas`，仓库名：`paseo-session-atlas`）。以 Codex Desktop 风格重新组织侧边栏会话列表，并在同一视图内集成**项目注册表、跨设备同步、全局搜索、Codex 历史导入与撤销、归档守护、多 Agent 重命名同步**以及**新建 Workspace 策略**。
+English | [简体中文](./README.zh-CN.md)
+
+A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo.sh) (Plugin ID: `session-atlas`, package: `paseo-session-atlas`). It brings a Codex-desktop-style session list to Paseo with a built-in **project registry, cross-device sync, fast search, Codex import/undo, Archive Guard, cross-agent rename sync**, and **default workspace policies**.
 
 ---
 
-## 核心功能
+## Features
 
-### 1. 项目制会话侧边栏
-- **三区结构**：将所有会话组织为「收藏」「项目」「已隐藏」三个区域，支持拖拽排序与按名称 / 活跃度 / 手动排序。
-- **自动归属解析**：按以下优先级自动归类会话：
-  1. 手动移动到的项目
-  2. 导入标签（`codexGroup` / `codexProject`）
-  3. 所在 Workspace 所属的 Paseo 项目（worktree 取源项目）
-  4. 工作目录匹配项目根目录（最长前缀）
-  5. 暂存目录 → `(无项目)`
-- **名称归一化**：匹配项目名与别名时忽略大小写及 `-` / `_`（如 `PT-002` 与 `pt_002` 视为同一项目）。
-- **状态汇总圆点**：折叠的项目或区域会按优先级汇总状态圆点（需要输入 > 失败 > 运行中）。
-- **无感恢复归档会话**：关闭标签页不会把会话从列表移除；点击已被 Paseo 归档的会话时自动恢复（包括在原 workspace 被关闭时从目录重新打开）。
+### 1. Project-Organized Session Sidebar
+- **Three-zone layout**: Organizes sessions into **Pinned**, **Projects**, and **Hidden**, with sorting by activity, name, or manual drag-and-drop.
+- **Automatic project resolution** (highest priority first):
+  1. Manual session move
+  2. Import labels (`codexGroup` / `codexProject`)
+  3. Paseo project of the session's workspace (worktrees inherit their source project)
+  4. Longest matching project root directory
+  5. Configurable scratch directory → `(No project)`
+- **Name normalization**: Matches project names and aliases case-insensitively while ignoring `-` and `_` (e.g., `PT-002` and `pt_002`).
+- **Aggregated status dots**: Collapsed zones and projects surface the highest-priority status dot (needs input > error > running).
+- **Seamless restore**: Closing a tab never removes a session from the list; clicking a Paseo-archived session restores it automatically.
 
-### 2. 就地整理与项目注册表
-- 在项目行或会话行点击 `⋯` 即可就地整理：
-  - **项目**：收藏、隐藏、重命名、管理别名、绑定目录、合并到其他项目、标记为「不是项目」。
-  - **会话**：重命名、收藏、隐藏、移动到项目、复制标题或会话 ID。
-- 顶部提供「整理规则」总览弹层，可集中查看并撤销规则，或一键清理已不存在会话的移动记录。
-- 组织状态（收藏、隐藏、排序）与项目注册表规则均存储在 Paseo **主机级设置**中，跨桌面端与移动端自动一致。
+### 2. In-Place Organization & Project Registry
+- Use `⋯` on any project or session row to pin, hide, rename, merge projects, manage aliases and root directories, mark non-projects, move sessions, or copy titles/IDs.
+- Use the top **Organization rules** button to inspect, undo, or prune stale move rules.
+- Organization state and registry rules live in Paseo **host-wide settings**, syncing automatically across desktop and mobile clients.
 
-### 3. 跨 Agent 重命名同步
-- 在侧边栏重命名会话时，会先更新 Paseo 标题，再按 Provider 自动同步回对应 Agent：
-  - **Codex**：通过 `codex app-server` 调用 `thread/name/set`
-  - **Claude Code**：向对应会话 JSONL 追加标准标题记录
-  - **OpenCode**：通过 `opencode` CLI 同步
-  - 其他 Provider 会保留 Paseo 改名并提示暂不支持回写，不视为失败。
+### 3. Cross-Agent Rename Sync
+- Renaming a session updates Paseo first and syncs the title back to the underlying provider:
+  - **Codex** via `codex app-server` (`thread/name/set`)
+  - **Claude Code** by appending a standard title entry to the session JSONL
+  - **OpenCode** via the `opencode` CLI
+  - Other providers keep the Paseo rename and report that sync is unsupported.
 
-### 4. 全局快速搜索
-- 点击顶部放大镜打开搜索弹窗，覆盖所有会话（包括收藏、隐藏与已归档）。
-- 匹配标题、项目名、Workspace、目录、Provider、Paseo ID 与 Provider 会话 ID。
-- 支持多词任意顺序匹配，并忽略大小写与空格、`-`、`_`、`.`、`/`（例如输入 `pt002` 可匹配 `PT-002`）。
-- 输入框为空时展示最近活跃会话；按回车打开首项。选中后会自动展开折叠的区域/项目并滚动定位。
+### 4. Fast Metadata Search
+- Searches all sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, Paseo ID, and provider session ID.
+- Multi-word, order-independent, separator-insensitive (`pt002` matches `PT-002`).
+- Picking a result opens the session, expands any collapsed zone/project, and scrolls to the row.
 
-### 5. 从 Codex 导入、修复与撤销
-- **只读扫描导入**：只读打开 Codex 目录下的 `state_*.sqlite` 与 `.codex-global-state.json`，按项目分组列出尚未导入 Paseo 的会话，勾选后通过 `paseo import` 导入并写入标题与项目标签。
-- **目录映射**：支持为已迁移的目录配置路径前缀映射规则（按完整路径段最长前缀匹配），导入到映射后的新目录，不修改 Codex 原数据。
-- **修复已导入会话**：为经由其他途径导入的会话补齐缺失的项目标签，按需同步 Codex 标题。
-- **导入记录与撤销**：保留最近 50 次导入记录；撤销会在 Paseo 中归档本次导入的会话（不删除数据），并通过 `codex app-server` 自动还原在 Codex 中被连带归档的线程（导入前本就归档的线程保持原样）。
+### 5. Codex Import, Repair & Undo
+- **Read-only scanner**: Reads Codex's `state_*.sqlite` and `.codex-global-state.json` read-only with schema validation, grouping unimported threads by project.
+- **Path prefix mappings**: Handle moved directories by mapping old prefixes to new ones (longest full-segment match) without mutating Codex data.
+- **Repair**: Backfill missing project labels (and optionally sync titles) on sessions imported through other means.
+- **History & safe undo**: Keeps the last 50 import batches; undoing archives imported sessions in Paseo (never deletes) and restores Codex threads that Paseo archived as a side effect.
 
-### 6. Codex 归档守护（Archive Guard）
-- 在 Paseo 中关闭标签页或归档会话时，Paseo 可能会连带归档对应的 Codex 线程。
-- 开启「归档守护」后，插件会监听 `agent.archive.after`，自动调用 `codex app-server` 恢复被连带归档的 Codex 线程。
-- 支持配置作用范围（全部 Codex 会话 / 仅通过标签识别的导入会话）和自定义 `codex` 可执行文件路径。
+### 6. Codex Archive Guard
+- Off by default. When enabled, watches `agent.archive.after` and restores matching Codex threads via `codex app-server` so closing tabs in Paseo does not archive your threads in Codex.
+- Configurable scope (all Codex sessions vs. `source=codex` imported sessions) and custom `codex` binary path.
 
-### 7. 默认 Workspace 与防重复策略
-- 项目行 `+` 可直接在该项目的默认 Workspace 中新建会话（优先复用已有普通 Workspace，不存在时创建并标记）。
-- `(无项目)` 行 `+` 使用可配置的暂存目录（默认 `~/Documents/Agents/scratch`，不存在时自动创建）。
-- 三层防重复机制（worktree 均不受影响）：
-  1. **引导**：项目行 `+` 始终进入默认 Workspace。
-  2. **提示**：创建同目录重复普通 Workspace 时自动标记元数据并发送直达原 Workspace 的通知。
-  3. **拦截（可选，默认关闭）**：开启后阻止为已有普通 Workspace 的目录再次创建普通 Workspace。
+### 7. Default Workspace & Duplicate Protection
+- Project row **+** always starts a session in that project's default workspace; **(No project)** **+** uses a configurable scratch directory (default `~/Documents/Agents/scratch`).
+- Three layers of duplicate protection (worktrees are never restricted): default-workspace guidance, duplicate tagging + notification, and an optional blocking switch (off by default).
 
-### 8. 外观定制与移动端加载优化
-- 在「外观」设置页可调整区域 / 项目 / 会话三级字号、颜色与行距，并提供实时样例预览。
-- 针对移动端高延迟连接优化：设备端缓存上次会话列表实现秒开，后台并行分页拉取最新数据；支持在外观设置中开启「显示加载耗时」用于排查性能。
+### 8. Appearance, Mobile Performance & i18n
+- Live-preview appearance settings for zone/project/session font sizes, colors, and row spacing.
+- Per-device instant-open cache + parallel paginated background refresh + optional load-timing diagnostics.
+- Follows Paseo's app language with built-in **English** and **Simplified Chinese** (`zh-CN`) translations.
 
 ---
 
-## 安装与使用
+## Installation & Usage
 
-### 环境要求
-- Paseo `>= 0.21.2`（主机与客户端 App）
-- 开发 / 运行测试需要 Node.js `>= 22.17`
+### Requirements
+- Paseo `>= 0.21.2` (host and app)
+- Node.js `>= 22.17` for running tests locally
 
-### 安装插件
-本地源码安装（开发或自用）：
+### Install
+
+From a local directory:
 
 ```bash
 paseo plugin install /path/to/paseo-session-atlas
 ```
 
-或推送到 GitHub 后通过 Git 仓库安装：
+Or from GitHub:
 
 ```bash
 paseo plugin install https://github.com/<your-user>/paseo-session-atlas.git
 ```
 
-安装并启用后：
-1. 在 Paseo 侧边栏切换到「Session Atlas」视图。
-2. 点击侧边栏顶部的设置图标，可进入三个设置页：
-   - **外观**：字号、颜色、行距、加载耗时诊断开关
-   - **新建 workspace**：重复普通 Workspace 拦截开关、暂存目录配置
-   - **归档守护**：开启/关闭 Codex 归档守护、范围与 `codex` 路径
+After enabling:
+1. Switch the Paseo sidebar view to **Session Atlas**.
+2. Click the settings icon in the sidebar toolbar to configure **Appearance**, **New Workspace**, and **Archive Guard**.
 
 ---
 
-## 目录结构
+## Project Structure
 
 ```text
-├── index.client.tsx          # 客户端插件入口（侧边栏视图 + 3 个设置页）
-├── index.server.ts           # 服务端插件入口（RPC + Hook + 主机级设置注册）
-├── paseo-plugin.json         # Paseo 插件清单
-├── OVERVIEW.md               # 插件市场简介
-├── client/                   # 客户端分层目录
-│   ├── model/                # 纯数据模型、业务规则与加载编排（高单测覆盖）
-│   ├── hooks/                # React Hooks（如 use-sessions.ts）
-│   ├── components/           # 侧边栏视图、行组件、基础控件与弹层菜单
-│   └── screens/              # 插件设置页（外观 / 新建 workspace / 归档守护）
-├── server/                   # 服务端逻辑（Codex 导入、RPC、归档守护、重命名同步、策略 Hook）
-├── shared/                   # 客户端/服务端共享的 RPC 定义、Settings Schema 与纯工具
-├── tests/                    # Node 原生单元测试（node:test）
-└── docs/                     # 设计文档（项目注册表与实施记录）
+├── index.client.tsx          # Client plugin entry (sidebar view + 3 settings screens)
+├── index.server.ts           # Server plugin entry (RPC handlers, hooks, host settings)
+├── paseo-plugin.json         # Plugin manifest (with en / zh-CN translations)
+├── OVERVIEW.md               # Marketplace overview (English)
+├── OVERVIEW.zh-CN.md         # Marketplace overview (Simplified Chinese)
+├── client/                   # Layered client code
+│   ├── i18n-resources.ts     # Pure en / zh-CN translation dictionaries
+│   ├── i18n.ts               # Paseo defineTranslations / useTranslation wrapper
+│   ├── model/                # Pure models, rules, resolvers, and data loader
+│   ├── hooks/                # React hooks (use-sessions.ts)
+│   ├── components/           # Sidebar view, rows, controls, menus, and dialogs
+│   └── screens/              # Settings screens (Appearance / New Workspace / Archive Guard)
+├── server/                   # Server logic (Codex import, RPC, Archive Guard, rename sync, policy hooks)
+├── shared/                   # Shared RPC contracts, Zod settings schemas, and helpers
+├── tests/                    # Native Node unit tests (node:test)
+└── docs/                     # Design notes
 ```
 
 ---
 
-## 开发与测试
+## Development & Testing
 
 ```bash
-# 安装依赖
 npm install
-
-# TypeScript 类型检查
 npm run typecheck
-
-# 运行全部单元测试
 npm test
-
-# 运行单元测试并输出覆盖率报告
 npm run test:coverage
 ```
 
 ---
 
-## 注意事项
+## Notes & Data Paths
 
-1. **「隐藏」与 Paseo 归档不同**：侧边栏中的隐藏/归档仅影响列表展示（同步到主机级 `organization` 设置），不会在 Paseo 中归档或删除会话。
-2. **归档守护默认关闭**：开启前请确认主机上存在可用的 `codex` CLI（若不在常见路径，可在「归档守护」设置页手动指定路径）。每次处理结果会写入插件日志，可用 `paseo plugin logs session-atlas` 查看。
-3. **阻止重复 Workspace 开关**：位于「新建 workspace」设置页，默认关闭。开启后会拦截同目录的非 worktree 重复创建请求，这与 Paseo 默认行为不同，请按需开启。
-4. **Codex 内部文件只读假设**：导入与项目清单依赖 Codex 的 `state_*.sqlite` 和 `.codex-global-state.json`。插件仅以只读方式读取；若 Codex 升级更改表结构，导入界面会明确提示缺失列并安全降级，不会写入错误数据。
-5. **搜索范围**：搜索弹窗只检索会话元数据（标题、项目、Workspace、目录、Provider、ID），不检索会话内部的聊天正文。
-6. **数据与配置路径**：
-   - 主机级设置：`~/.paseo/plugin-settings/session-atlas/`（`organization.json`、`registry.json`、`archive-guard.json` 等）
-   - 导入撤销日志：`~/.paseo/plugin-data/session-atlas/import-log.json`（兼容读取早期 `codex-sidebar` 路径）
-   - 设备端偏好与首屏缓存：保存在各客户端设备的 Paseo 插件设置中（`codex-sessions`、`session-cache`）。
+1. **Hidden vs. Paseo Archive**: Hiding a session/project in Session Atlas only hides it in the sidebar (synced via host-wide `organization` settings); it does not archive or delete sessions in Paseo.
+2. **Archive Guard is off by default**: Ensure `codex` is available on the host (or set its path in Archive Guard settings). Inspect logs with `paseo plugin logs session-atlas`.
+3. **Duplicate workspace blocking is off by default**: Enabling it overrides Paseo's default behavior for plain directories; worktrees are never blocked.
+4. **Read-only Codex access**: If a Codex update changes its SQLite schema, the importer reports missing columns safely instead of writing bad data.
+5. **Metadata-only search**: Search matches session metadata fields only, not message bodies.
+6. **Storage locations**:
+   - Host settings: `~/.paseo/plugin-settings/session-atlas/`
+   - Import undo log: `~/.paseo/plugin-data/session-atlas/import-log.json` (with fallback read from legacy `codex-sidebar` path)
+   - Device preferences & cache: stored per client device (`codex-sessions`, `session-cache`).
+
+## License
+
+[MIT](./LICENSE)

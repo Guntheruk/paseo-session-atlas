@@ -73,23 +73,30 @@ import { DEFAULT_APPEARANCE, resolveStyles } from "../model/appearance.ts";
 import { useSessions } from "../hooks/use-sessions.ts";
 import { PAD, Problem, RowRefs, Tool, TouchContext } from "./session-controls.tsx";
 import { GroupView, Zone } from "./session-rows.tsx";
+import { useT } from "../i18n.ts";
 
 const collatorFor = makeCompare();
 
 const PAGE = 100;
 
-const PROJECT_SORTS: { value: ProjectSort; label: string }[] = [
-  { value: "manual", label: "手动" },
-  { value: "name", label: "名称" },
-  { value: "recent", label: "最近" },
-];
-const SESSION_SORTS: { value: SessionSort; label: string }[] = [
-  { value: "manual", label: "手动" },
-  { value: "name", label: "名称" },
-  { value: "activity", label: "智能体活动" },
-];
-
 export function CodexSessions({ client, view }: { client: PluginClientContext; view: PluginSidebarViewProps }) {
+  const { t } = useT();
+  const projectSorts = useMemo<{ value: ProjectSort; label: string }[]>(
+    () => [
+      { value: "manual", label: t("sidebar.sortManual") },
+      { value: "name", label: t("sidebar.sortName") },
+      { value: "recent", label: t("sidebar.sortRecent") },
+    ],
+    [t],
+  );
+  const sessionSorts = useMemo<{ value: SessionSort; label: string }[]>(
+    () => [
+      { value: "manual", label: t("sidebar.sortManual") },
+      { value: "name", label: t("sidebar.sortName") },
+      { value: "activity", label: t("sidebar.sortActivity") },
+    ],
+    [t],
+  );
   const { theme, navigation, active } = view;
   const hosts = useHosts();
   const hostId = hosts.find((h) => h.status === "online")?.serverId ?? null;
@@ -434,7 +441,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
   const note = useMemo(() => ({ color: muted, fontSize: 11, paddingHorizontal: PAD, paddingVertical: 8 }), [muted]);
 
   if (settings.status === "loading" || orgSettings.status === "loading" || sessions === null) {
-    return <Text style={note}>{error ?? "加载中…"}</Text>;
+    return <Text style={note}>{error ?? t("common.loading")}</Text>;
   }
   if (settings.status !== "ready") {
     return <Problem note={note} status={settings.status} error={settings.error} reload={settings.reload} reset={settings.reset} />;
@@ -485,13 +492,13 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     <ScrollView ref={scrollRef} onScroll={hoverStore.clear} scrollEventThrottle={50}>
       <View ref={bindContext}>
       <View style={{ flexDirection: "row", justifyContent: "flex-end", paddingRight: 8, paddingTop: 2 }}>
-        <Tool icon="Search" label="搜索会话" color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "search" })} onTip={() => undefined} />
-        <Tool icon="Download" label="从 Codex 导入" color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "import" })} onTip={() => undefined} />
-        <Tool icon="SlidersHorizontal" label="整理规则" color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "rules" })} onTip={() => undefined} />
+        <Tool icon="Search" label={t("sidebar.search")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "search" })} onTip={() => undefined} />
+        <Tool icon="Download" label={t("sidebar.importCodex")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "import" })} onTip={() => undefined} />
+        <Tool icon="SlidersHorizontal" label={t("sidebar.rulesOverview")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "rules" })} onTip={() => undefined} />
         {ruleCount(rules) ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, alignSelf: "center", marginRight: 4 }}>{ruleCount(rules)}</Text> : null}
-        <Tool icon="Settings" label="外观设置" color={theme.colors.foregroundMuted} onPress={() => client.openSettings("appearance")} onTip={() => undefined} />
+        <Tool icon="Settings" label={t("sidebar.openSettings")} color={theme.colors.foregroundMuted} onPress={() => client.openSettings("appearance")} onTip={() => undefined} />
       </View>
-      {complete ? null : <Text style={note}>正在加载更多会话…</Text>}
+      {complete ? null : <Text style={note}>{t("sidebar.loadingMore")}</Text>}
       {settings.status === "ready" && settings.values.showTimings && timings ? (
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10, paddingHorizontal: 12 }}>{timings}</Text>
       ) : null}
@@ -503,16 +510,16 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
         styles={styles}
         compact={compact}
         first
-        title="置顶"
+        title={t("sidebar.pinned")}
         count={layout.pinned?.items.length ?? 0}
         showCount={complete}
         summary={summaryKind((layout.pinned?.items ?? []).map((x) => x.status))}
         collapsed={zoneClosed("pinned")}
         onToggle={() => toggleZone("pinned")}
         sorts={[
-          { label: "会话", options: SESSION_SORTS, value: org.pinnedSessionSort, onChange: (pinnedSessionSort) => saveOrg(() => ({ pinnedSessionSort })) },
+          { label: t("sidebar.sortSession"), options: sessionSorts, value: org.pinnedSessionSort, onChange: (pinnedSessionSort) => saveOrg(() => ({ pinnedSessionSort })) },
         ]}
-        empty="将鼠标悬停在会话上，点击图钉即可置顶"
+        empty={t("sidebar.pinnedEmpty")}
         isEmpty={!layout.pinned}
       >
         {layout.pinned ? (
@@ -543,17 +550,17 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
         view={view}
         styles={styles}
         compact={compact}
-        title="项目"
+        title={t("sidebar.projects")}
         count={countOf(layout.groups)}
         showCount={complete}
         summary={summaryKind(layout.groups.flatMap((g) => g.items.map((x) => x.status)))}
         collapsed={zoneClosed("projects")}
         onToggle={() => toggleZone("projects")}
         sorts={[
-          { label: "项目", options: PROJECT_SORTS, value: org.projectSort, onChange: (projectSort) => saveOrg(() => ({ projectSort })) },
-          { label: "会话", options: SESSION_SORTS, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
+          { label: t("sidebar.sortProject"), options: projectSorts, value: org.projectSort, onChange: (projectSort) => saveOrg(() => ({ projectSort })) },
+          { label: t("sidebar.sortSession"), options: sessionSorts, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
         ]}
-        empty="没有会话"
+        empty={t("sidebar.projectsEmpty")}
         isEmpty={layout.groups.length === 0}
       >
         <View>
@@ -596,17 +603,17 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
         view={view}
         styles={styles}
         compact={compact}
-        title="已隐藏"
+        title={t("sidebar.hidden")}
         count={layout.hiddenSessions}
         showCount={complete}
         summary={summaryKind(layout.hidden.flatMap((g) => g.items.map((x) => x.status)))}
         collapsed={zoneClosed("hidden")}
         onToggle={() => toggleZone("hidden")}
         sorts={[
-          { label: "项目", options: PROJECT_SORTS, value: org.hiddenProjectSort, onChange: (hiddenProjectSort) => saveOrg(() => ({ hiddenProjectSort })) },
-          { label: "会话", options: SESSION_SORTS, value: org.hiddenSessionSort, onChange: (hiddenSessionSort) => saveOrg(() => ({ hiddenSessionSort })) },
+          { label: t("sidebar.sortProject"), options: projectSorts, value: org.hiddenProjectSort, onChange: (hiddenProjectSort) => saveOrg(() => ({ hiddenProjectSort })) },
+          { label: t("sidebar.sortSession"), options: sessionSorts, value: org.hiddenSessionSort, onChange: (hiddenSessionSort) => saveOrg(() => ({ hiddenSessionSort })) },
         ]}
-        empty="暂无隐藏的项目或会话"
+        empty={t("sidebar.hiddenEmpty")}
         isEmpty={layout.hidden.length === 0}
       >
         <View>

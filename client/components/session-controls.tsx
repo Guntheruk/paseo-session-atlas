@@ -5,6 +5,7 @@ import { Icon } from "@getpaseo/plugin/client/ui";
 import { dotKind, type DotKind } from "../model/model.ts";
 import { TOUCH_TOOL } from "../model/appearance.ts";
 import { solidPin } from "./icons.ts";
+import { useT } from "../i18n.ts";
 
 export const ICON = 14;
 export const GAP = 6;
@@ -24,15 +25,16 @@ export function Problem({
   reload: () => void;
   reset: () => void;
 }) {
+  const { t } = useT();
   return (
     <View>
       <Text style={note}>{error}</Text>
       <Pressable accessibilityRole="button" onPress={reload}>
-        <Text style={note}>重新加载</Text>
+        <Text style={note}>{t("common.reload")}</Text>
       </Pressable>
       {status === "invalid" ? (
         <Pressable accessibilityRole="button" onPress={reset}>
-          <Text style={note}>重置设置</Text>
+          <Text style={note}>{t("common.resetSettings")}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -177,10 +179,11 @@ export function Tool({
 }
 
 export function Arrows({ color, onUp, onDown, onTip }: { color: string; onUp: () => void; onDown: () => void; onTip: (l: string | null) => void }) {
+  const { t } = useT();
   return (
     <>
-      <Tool icon="ChevronUp" label="上移" color={color} onPress={onUp} onTip={onTip} />
-      <Tool icon="ChevronDown" label="下移" color={color} onPress={onDown} onTip={onTip} />
+      <Tool icon="ChevronUp" label={t("common.moveUp")} color={color} onPress={onUp} onTip={onTip} />
+      <Tool icon="ChevronDown" label={t("common.moveDown")} color={color} onPress={onDown} onTip={onTip} />
     </>
   );
 }

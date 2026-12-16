@@ -7,6 +7,7 @@ import { formatTime, type Session } from "../model/model.ts";
 import { listing, RESULT_LIMIT } from "../model/search.ts";
 import { MenuSection } from "./menus.tsx";
 import { HOVER_ALPHA, SELECTED_ALPHA, tint } from "../model/tint.ts";
+import { useT } from "../i18n.ts";
 
 type Theme = PluginSidebarViewProps["theme"];
 
@@ -25,7 +26,21 @@ export interface SearchMenuProps {
   onClose: () => void;
 }
 
-function Result({ session, first, detail, theme, onPress }: { session: Session; first: boolean; detail: string; theme: Theme; onPress: () => void }) {
+function Result({
+  session,
+  first,
+  detail,
+  theme,
+  openLabel,
+  onPress,
+}: {
+  session: Session;
+  first: boolean;
+  detail: string;
+  theme: Theme;
+  openLabel: string;
+  onPress: () => void;
+}) {
   const [hovered, setHovered] = useState(false);
   const { colors } = theme;
   const shade = first ? tint(colors.foreground, SELECTED_ALPHA, colors.surface2) : hovered ? tint(colors.foreground, HOVER_ALPHA, colors.surface2) : undefined;
@@ -34,7 +49,7 @@ function Result({ session, first, detail, theme, onPress }: { session: Session; 
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       accessibilityRole="button"
-      accessibilityLabel={`打开 ${session.title}`}
+      accessibilityLabel={openLabel}
       onPress={onPress}
       style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: shade }}
     >
@@ -53,22 +68,32 @@ function Result({ session, first, detail, theme, onPress }: { session: Session; 
 
 /** Finds a session by title, project, directory or id, including the ones the list hides, and opens it. */
 export function SearchMenu(props: SearchMenuProps) {
+  const { t } = useT();
   const { theme } = props;
   const [query, setQuery] = useState("");
   const shown = useMemo(() => listing(props.sessions, query), [props.sessions, query]);
   const searching = query.trim().length > 0;
   const hint = { color: theme.colors.foregroundMuted, fontSize: 11, paddingHorizontal: 10 } as const;
   const detailOf = (s: Session) =>
-    [formatTime(s.lastActivityAt, props.now), s.id === props.activeId ? "当前" : "", props.pinned.has(s.id) ? "置顶" : "", props.hidden.has(s.id) ? "已隐藏" : "", s.paseoArchived ? "Paseo 已归档" : "", s.workspace]
+    [
+      formatTime(s.lastActivityAt, props.now),
+      s.id === props.activeId ? t("search.tagActive") : "",
+      props.pinned.has(s.id) ? t("search.tagPinned") : "",
+      props.hidden.has(s.id) ? t("search.tagHidden") : "",
+      s.paseoArchived ? t("search.tagArchived") : "",
+      s.workspace,
+    ]
       .filter(Boolean)
       .join(" · ");
   const status = searching
     ? shown.total
-      ? `找到 ${shown.total} 个会话${shown.truncated ? `，只显示前 ${RESULT_LIMIT} 个，请输入更具体的词` : ""}`
-      : "没有找到匹配的会话"
-    : "最近活跃的会话";
+      ? shown.truncated
+        ? t("search.foundTruncated", { count: shown.total, limit: RESULT_LIMIT })
+        : t("search.found", { count: shown.total })
+      : t("search.empty")
+    : t("search.recent");
   return (
-    <FixedModal title="搜索会话" compact={props.compact} onClose={props.onClose}>
+    <FixedModal title={t("search.title")} compact={props.compact} onClose={props.onClose}>
       <FixedBody
         theme={theme}
         compact={props.compact}
@@ -82,25 +107,33 @@ export function SearchMenu(props: SearchMenuProps) {
                 const top = shown.flat[0];
                 if (top) props.onPick(top);
               }}
-              placeholder="标题、项目、目录、会话 ID（多个词用空格分隔）"
+              placeholder={t("search.placeholder")}
               placeholderTextColor={theme.colors.foregroundMuted}
               style={{ fontSize: 13, color: theme.colors.foreground, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 7 }}
             />
             <Text numberOfLines={2} style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
               {status}
-              {props.complete ? "" : "（还在加载更多会话，结果可能不全）"}
+              {props.complete ? "" : t("search.incompleteSuffix")}
             </Text>
           </View>
         }
       >
         {shown.groups.map((group) => (
-          <MenuSection key={group.key} title={`${group.title}（${group.items.length}）`} theme={theme}>
+          <MenuSection key={group.key} title={t("search.groupTitle", { title: group.title, count: group.items.length })} theme={theme}>
             {group.items.map((session) => (
-              <Result key={session.id} session={session} first={searching && session.id === shown.flat[0]?.id} detail={detailOf(session)} theme={theme} onPress={() => props.onPick(session)} />
+              <Result
+                key={session.id}
+                session={session}
+                first={searching && session.id === shown.flat[0]?.id}
+                detail={detailOf(session)}
+                theme={theme}
+                openLabel={t("search.openSession", { title: session.title })}
+                onPress={() => props.onPick(session)}
+              />
             ))}
           </MenuSection>
         ))}
-        {searching && shown.total ? <Text style={hint}>回车打开第一个。选中后，侧边栏会展开并滚动到这个会话。</Text> : null}
+        {searching && shown.total ? <Text style={hint}>{t("search.enterHint")}</Text> : null}
       </FixedBody>
     </FixedModal>
   );

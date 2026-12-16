@@ -1,13 +1,35 @@
-Session Atlas replaces the Paseo sidebar with a project-organized, Codex-desktop-style multi-agent session list.
+Session Atlas replaces the Paseo sidebar with a project-organized, Codex-desktop-style multi-agent session list. Keep your projects, pinned sessions, and organization rules synced across devices while keeping Codex history import and archive protection one click away.
 
-Sessions are organized into Pinned, Projects, and Hidden zones, synced across devices via host-wide settings (`organization` and `registry`). Project membership is resolved automatically from manual moves, import labels (`codexGroup` / `codexProject`), workspace project, longest matching project root, and a configurable scratch directory, with case- and separator-insensitive name normalization.
+## Turn on the view
 
-Selecting a session opens it as a tab and automatically restores sessions that Paseo archived when their tab was closed. Collapsed projects and zones show an aggregated status dot (needs input > error > running).
+Use Paseo 0.21.2 or later on both the host and the app.
 
-In-place menus (`⋯`) let you pin, hide, rename, merge projects, manage aliases and root directories, mark non-projects, move sessions, and review or undo rules in one place. Renaming a session updates Paseo and syncs the title back to supported providers (Codex via `codex app-server`, Claude Code JSONL, and OpenCode CLI).
+1. Open **Settings → Sidebar**.
+2. Set **View** to **Session Atlas**.
+3. Use the settings button at the top of the sidebar to adjust **Appearance**, **New Workspace**, and **Archive Guard**.
 
-The search popup filters all sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, and session IDs with multi-word, separator-insensitive matching, then expands and scrolls to the selected row. It searches metadata only, not message bodies.
+## Organize projects and sessions
 
-The Codex import workflow reads Codex's `state_*.sqlite` (read-only, with schema checks) to import missing sessions with project labels and path prefix mappings, repair labels or titles on already imported sessions, and keep the last 50 batches in `plugin-data/session-atlas/import-log.json` with safe undo (archiving in Paseo while restoring affected Codex threads).
+- **Three zones**: Sessions are grouped into **Pinned**, **Projects**, and **Hidden**, with sorting by activity, name, or manual drag-and-drop.
+- **Automatic project resolution**: Resolves project ownership in priority order — manual move, import labels (`codexGroup` / `codexProject`), workspace project (worktrees follow their source project), longest matching project root, and a configurable scratch directory for projectless sessions. Matching ignores case and `-` / `_` separators.
+- **Aggregated status dots**: Collapsed zones and projects show a rolled-up status indicator (needs input > error > running).
+- **Seamless restore**: Closing a tab never removes a row from the list. Selecting a Paseo-archived session restores it automatically (reopening its workspace from disk if needed).
+- **In-place organization (`⋯`)**: Pin, hide, rename, merge projects, manage aliases and root directories, mark non-projects, move sessions, or copy titles and IDs. Open the **Organization rules** button at the top to review or undo rules in one place.
 
-Optional settings screens provide appearance customization with live preview, default workspace and duplicate-workspace protection policies (worktrees are never blocked), and an Archive Guard (off by default) that restores Codex threads if archiving a session in Paseo also archives them in Codex.
+## Search and cross-agent rename
+
+- **Fast search**: Searches all sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, and session IDs. Multi-word, order-independent, separator-insensitive (`pt002` finds `PT-002`). Selecting a result opens the session, expands any collapsed zone or project, and scrolls to the row. Searches metadata only, not message bodies.
+- **Synced rename**: Renaming a session updates Paseo first and syncs the title back to supported providers — **Codex** (`codex app-server`), **Claude Code** (session JSONL), and **OpenCode** CLI.
+
+## Codex import, Archive Guard, and workspace policies
+
+- **Import from Codex**: Reads Codex's `state_*.sqlite` and `.codex-global-state.json` read-only, groups unimported threads by project, supports path prefix mappings for moved folders, repairs missing labels/titles on previously imported sessions, and keeps the last 50 batches in `plugin-data/session-atlas/import-log.json` with safe undo.
+- **Archive Guard (off by default)**: When enabled, listens for Paseo archive events and automatically restores matching Codex threads via `codex app-server` if Paseo archived them as a side effect.
+- **Default workspace & duplicate protection**: Clicking **+** on a project row starts a session in its default workspace (and **(No project)** uses a configurable scratch directory). Duplicate plain workspaces are tagged with a notification; an optional setting (off by default) can also block duplicate plain workspace creation while leaving worktrees unrestricted.
+
+## Data and limits
+
+- Host-wide settings (`organization`, `registry`, `archive-guard`, `workspace-policy`, `import-paths`) live under `~/.paseo/plugin-settings/session-atlas/` and sync across all connected clients.
+- Appearance preferences and the instant-open session cache live per device.
+- Codex files are always opened read-only; if a Codex update changes the SQLite schema, the importer reports missing columns safely instead of writing bad data.
+- The plugin follows Paseo's app language (English and Simplified Chinese).

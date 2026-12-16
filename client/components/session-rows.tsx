@@ -24,6 +24,7 @@ import { MarqueeText } from "./marquee.tsx";
 import { solidPin } from "./icons.ts";
 import { sessionRowProps } from "./web.ts";
 import { Arrows, Choice, Dot, GAP, ICON, INDENT, LiveDot, PAD, RowRefs, TipBubble, Tool } from "./session-controls.tsx";
+import { useT } from "../i18n.ts";
 
 export function Zone({
   view,
@@ -56,6 +57,7 @@ export function Zone({
   isEmpty: boolean;
   children: React.ReactNode;
 }) {
+  const { t } = useT();
   const { colors } = view.theme;
   const row = useRowHover(`z:${title}`, compact);
   const [sortOpen, setSortOpen] = useState(false);
@@ -65,7 +67,7 @@ export function Zone({
       {first ? null : <View style={{ height: 1, backgroundColor: colors.border, opacity: 0.35 }} />}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${collapsed ? "展开" : "收起"}${title}`}
+        accessibilityLabel={collapsed ? t("sidebar.expand", { name: title }) : t("sidebar.collapse", { name: title })}
         onPress={onToggle}
         style={{
           height: rowHeight(zone, compact),
@@ -85,7 +87,7 @@ export function Zone({
         </View>
         <View style={{ flex: 1 }} />
         {collapsed && summary && summary !== "none" ? <Dot kind={summary} colors={colors} /> : null}
-        <Tool icon="ArrowUpDown" label="排序" color={colors.foregroundMuted} onPress={() => setSortOpen((o) => !o)} onTip={row.setTip} />
+        <Tool icon="ArrowUpDown" label={t("common.sort")} color={colors.foregroundMuted} onPress={() => setSortOpen((o) => !o)} onTip={row.setTip} />
         {row.tip ? <TipBubble text={row.tip} colors={colors} /> : null}
       </Pressable>
       {collapsed ? null : (
@@ -146,6 +148,7 @@ export interface GroupProps {
 }
 
 export function GroupView(props: GroupProps) {
+  const { t } = useT();
   const { group, mode, view, collapsed, expanded } = props;
   const { colors } = view.theme;
   const row = useRowHover(`g:${mode}:${group.title}`, props.compact);
@@ -172,7 +175,7 @@ export function GroupView(props: GroupProps) {
       {showHeader ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${collapsed ? "展开" : "折叠"} ${group.title}`}
+          accessibilityLabel={collapsed ? t("sidebar.expand", { name: group.title }) : t("sidebar.collapse", { name: group.title })}
           onPress={() => {
             if (props.projectDrag?.reorder.recentlyDragged()) return;
             props.onToggle();
@@ -216,20 +219,20 @@ export function GroupView(props: GroupProps) {
                   <Tool
                     icon="Pin"
                     solid={group.pinned}
-                    label={group.pinned ? "取消置顶项目" : "置顶项目"}
+                    label={group.pinned ? t("sidebar.unpinProject") : t("sidebar.pinProject")}
                     color={group.pinned ? colors.foreground : muted}
                     onPress={props.onPinProject}
                     onTip={row.setTip}
                   />
-                  <Tool icon="EyeOff" label="隐藏项目" color={muted} onPress={props.onHideProject} onTip={row.setTip} />
+                  <Tool icon="EyeOff" label={t("sidebar.hideProject")} color={muted} onPress={props.onHideProject} onTip={row.setTip} />
                 </>
               ) : projectHidden ? (
-                <Tool icon="Undo2" label="取消隐藏项目" color={muted} onPress={props.onHideProject} onTip={row.setTip} />
+                <Tool icon="Undo2" label={t("sidebar.unhideProject")} color={muted} onPress={props.onHideProject} onTip={row.setTip} />
               ) : null}
               {mode === "normal" && group.title !== OTHER ? (
-                <Tool icon="Plus" label="新建会话" color={muted} onPress={() => props.onNewInProject(group.title)} onTip={row.setTip} />
+                <Tool icon="Plus" label={t("sidebar.newSession")} color={muted} onPress={() => props.onNewInProject(group.title)} onTip={row.setTip} />
               ) : null}
-              <Tool icon="MoreHorizontal" label="更多" color={muted} onPress={() => props.onMenuProject(group.title)} onTip={row.setTip} />
+              <Tool icon="MoreHorizontal" label={t("common.more")} color={muted} onPress={() => props.onMenuProject(group.title)} onTip={row.setTip} />
             </View>
           ) : (
             <>
@@ -275,11 +278,11 @@ export function GroupView(props: GroupProps) {
       {!collapsed && mode !== "pinned" && group.items.length > GROUP_LIMIT ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={expanded ? `收起 ${group.title}` : `显示更多 ${group.title}`}
+          accessibilityLabel={expanded ? t("sidebar.collapse", { name: group.title }) : t("sidebar.expandMore", { count: hidden })}
           onPress={props.onMore}
           style={{ paddingLeft: INDENT, paddingVertical: 4 }}
         >
-          <Text style={{ color: muted, fontSize: 11 }}>{expanded ? "收起" : `显示更多（${hidden}）`}</Text>
+          <Text style={{ color: muted, fontSize: 11 }}>{expanded ? t("sidebar.collapseLess") : t("sidebar.expandMore", { count: hidden })}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -351,6 +354,7 @@ export function SessionRow({
   onMove: (id: string, direction: -1 | 1) => void;
   onMenu: (id: string) => void;
 }) {
+  const { t } = useT();
   const { colors } = view.theme;
   const refs = useContext(RowRefs);
   const rowRef = useCallback(
@@ -363,7 +367,7 @@ export function SessionRow({
   );
   const row = useRowHover(`s:${mode}:${session.id}`, compact);
   const dragging = reorder.drag?.id === session.id ? reorder.drag : null;
-  const title = `${busy ? "恢复中… " : ""}${session.title}`;
+  const title = `${busy ? t("sidebar.restoringPrefix") : ""}${session.title}`;
   const muted = colors.foregroundMuted;
   const canUnhide = mode === "hidden" && !projectHidden;
   const hasTools = true;
@@ -372,7 +376,7 @@ export function SessionRow({
     <Pressable
       ref={rowRef}
       accessibilityRole="button"
-      accessibilityLabel={`打开 ${session.title}`}
+      accessibilityLabel={t("sidebar.openSession", { title: session.title })}
       onPress={() => {
         if (reorder.recentlyDragged()) return;
         onOpen(session);
@@ -420,21 +424,21 @@ export function SessionRow({
             <Arrows color={muted} onUp={() => onMove(session.id, -1)} onDown={() => onMove(session.id, 1)} onTip={row.setTip} />
           ) : null}
           {mode === "hidden" ? (
-            canUnhide ? <Tool icon="Undo2" label="取消隐藏" color={muted} onPress={() => onHide(session.id)} onTip={row.setTip} /> : null
+            canUnhide ? <Tool icon="Undo2" label={t("sidebar.unhideSession")} color={muted} onPress={() => onHide(session.id)} onTip={row.setTip} /> : null
           ) : (
             <>
               <Tool
                 icon="Pin"
                 solid={mode === "pinned"}
-                label={mode === "pinned" ? "取消置顶" : "置顶"}
+                label={mode === "pinned" ? t("sidebar.unpinSession") : t("sidebar.pinSession")}
                 color={mode === "pinned" ? colors.foreground : muted}
                 onPress={() => onPin(session.id)}
                 onTip={row.setTip}
               />
-              <Tool icon="EyeOff" label="从侧边栏隐藏" color={muted} onPress={() => onHide(session.id)} onTip={row.setTip} />
+              <Tool icon="EyeOff" label={t("sidebar.hideSession")} color={muted} onPress={() => onHide(session.id)} onTip={row.setTip} />
             </>
           )}
-          <Tool icon="MoreHorizontal" label="更多" color={muted} onPress={() => onMenu(session.id)} onTip={row.setTip} />
+          <Tool icon="MoreHorizontal" label={t("common.more")} color={muted} onPress={() => onMenu(session.id)} onTip={row.setTip} />
         </View>
       ) : compact ? null : (
         <Text style={{ color: muted, fontSize: 11, marginLeft: 8 }}>{formatTime(session.lastActivityAt, now)}</Text>
