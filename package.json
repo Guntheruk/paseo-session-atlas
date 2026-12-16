@@ -1,8 +1,13 @@
 {
   "name": "paseo-session-atlas",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "Organize multi-agent sessions by project with cross-device sync, fast search, Codex import/undo, Archive Guard, and workspace policies.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kevin-wangzefeng/paseo-session-atlas.git"
+  },
   "type": "module",
   "files": [
     "LICENSE",

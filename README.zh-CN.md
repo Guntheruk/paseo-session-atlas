@@ -82,7 +82,7 @@ paseo plugin install /path/to/paseo-session-atlas
 或推送到 GitHub 后通过 Git 仓库安装：
 
 ```bash
-paseo plugin install https://github.com/<your-user>/paseo-session-atlas.git
+paseo plugin install https://github.com/kevin-wangzefeng/paseo-session-atlas.git
 ```
 
 安装并启用后：
@@ -102,6 +102,8 @@ paseo plugin install https://github.com/<your-user>/paseo-session-atlas.git
 ├── paseo-plugin.json         # Paseo 插件清单（含 en / zh-CN 翻译）
 ├── OVERVIEW.md               # 插件市场简介（英文）
 ├── OVERVIEW.zh-CN.md         # 插件市场简介（简体中文）
+├── AGENTS.md                 # 仓库架构分层与贡献规范
+├── assets/                   # 插件市场图标与中英文截图
 ├── client/                   # 客户端分层目录
 │   ├── i18n-resources.ts     # 纯 TS 中英双语字典
 │   ├── i18n.ts               # Paseo defineTranslations / useTranslation 封装

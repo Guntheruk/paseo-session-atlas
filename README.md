@@ -75,7 +75,7 @@ paseo plugin install /path/to/paseo-session-atlas
 Or from GitHub:
 
 ```bash
-paseo plugin install https://github.com/<your-user>/paseo-session-atlas.git
+paseo plugin install https://github.com/kevin-wangzefeng/paseo-session-atlas.git
 ```
 
 After enabling:
@@ -92,6 +92,8 @@ After enabling:
 ├── paseo-plugin.json         # Plugin manifest (with en / zh-CN translations)
 ├── OVERVIEW.md               # Marketplace overview (English)
 ├── OVERVIEW.zh-CN.md         # Marketplace overview (Simplified Chinese)
+├── AGENTS.md                 # Repository architecture & contributor guardrails
+├── assets/                   # Marketplace icon & localized EN / zh-CN screenshots
 ├── client/                   # Layered client code
 │   ├── i18n-resources.ts     # Pure en / zh-CN translation dictionaries
 │   ├── i18n.ts               # Paseo defineTranslations / useTranslation wrapper
