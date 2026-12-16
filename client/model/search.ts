@@ -1,6 +1,6 @@
 import { sortSessions, type Group, type Session } from "./model.ts";
 
-/** Case, `-`, `_`, `.`, `/` and spaces are ignored, so `pt002` finds `PT-002` and `kevin brain` finds `kevin-brain`. */
+/** Case, `-`, `_`, `.`, `/` and spaces are ignored, so `pt002` finds `PT-002` and `my app` finds `my-app`. */
 export function squash(text: string): string {
   return text.toLowerCase().replace(/[\s_\-./]+/g, "");
 }
