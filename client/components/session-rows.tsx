@@ -442,7 +442,7 @@ export function SessionRow({
         </Text>
       ) : null}
       {showTools ? (
-        <View style={{ flexDirection: "row", alignItems: "center", marginLeft: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", marginLeft: compact ? 2 : 4 }}>
           {manual && !compact ? <Grip color={muted} size={TOOL_HEIGHT} handlers={reorder.handlers(session.id, ids)} /> : null}
           {manual && compact ? (
             <Arrows color={muted} onUp={() => onMove(session.id, -1)} onDown={() => onMove(session.id, 1)} onTip={row.setTip} />

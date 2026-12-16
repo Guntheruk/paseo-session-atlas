@@ -751,7 +751,7 @@ describe("touch sizing and collator fallback", () => {
     const s = { size: 12, color: "#000", gap: 0 };
     assert.equal(rowHeight(s, true), TOUCH_ROW);
     assert.equal(rowHeight(s), 22);
-    assert.ok(TOUCH_TOOL >= 36 && TOUCH_TOOL < TOUCH_ROW);
+    assert.ok(TOUCH_TOOL >= 26 && TOUCH_TOOL < TOUCH_ROW);
   });
   test("a bigger gap still wins over the touch minimum", () => {
     assert.ok(rowHeight({ size: 12, color: "#000", gap: 20 }, true) > TOUCH_ROW);

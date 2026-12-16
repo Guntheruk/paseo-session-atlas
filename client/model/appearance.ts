@@ -33,8 +33,8 @@ export const MAX_SIZE = 22;
 export const MAX_GAP = 24;
 /** The tallest hover tool. A row is never shorter, so hovering cannot change its height. */
 export const TOOL_HEIGHT = 22;
-/** Tool buttons and rows on a touch layout, sized for a finger. */
-export const TOUCH_TOOL = 36;
+/** Tool buttons and rows on a touch layout, sized compactly for narrow phone screens. */
+export const TOUCH_TOOL = 28;
 export const TOUCH_ROW = 44;
 
 export const DEFAULT_APPEARANCE: AppearanceValues = {

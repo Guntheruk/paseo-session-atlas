@@ -191,7 +191,7 @@ export function Tool({
   const touch = useContext(TouchContext);
   const [hovered, setHovered] = useState(false);
   const box = touch ? TOUCH_TOOL : TOOL;
-  const glyph = touch ? 18 : 13;
+  const glyph = touch ? 14 : 13;
   return (
     <Pressable
       accessibilityRole="button"
