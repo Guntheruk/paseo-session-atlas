@@ -1,4 +1,8 @@
-Session Atlas replaces the Paseo sidebar with a project-organized, Codex-desktop-style multi-agent session list. Keep your projects, pinned sessions, and organization rules synced across devices while keeping Codex history import and archive protection one click away.
+Session Atlas gives Paseo a project-grouped session sidebar designed to feel immediately familiar if you are moving from **Codex Desktop** or **Claude Desktop**.
+
+Instead of losing track of conversations when tabs close, Session Atlas keeps every Codex, Claude Code, and OpenCode session organized by project across Pinned, Projects, and Hidden zones — synced across desktop, web, and mobile. Clicking a session that Paseo archived when its tab closed restores it automatically.
+
+For users migrating existing work from Codex Desktop, it also includes read-only history import with path mappings, safe undo, an optional Archive Guard so closing tabs in Paseo does not archive your threads in Codex, and rename sync back to Codex, Claude Code, and OpenCode.
 
 ## Turn on the view
 

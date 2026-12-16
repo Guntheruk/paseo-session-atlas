@@ -2,7 +2,14 @@
 
 [English](./README.md) | 简体中文
 
-面向 [Paseo](https://paseo.sh) 的项目制多 Agent 会话侧边栏插件（Plugin ID: `session-atlas`，仓库名：`paseo-session-atlas`）。以 Codex Desktop 风格重新组织侧边栏会话列表，并在同一视图内集成**项目注册表、跨设备同步、全局搜索、Codex 历史导入与撤销、归档守护、多 Agent 重命名同步**以及**新建 Workspace 策略**。
+> **从 Codex 桌面 App 或 Claude 桌面 App 迁移到 Paseo？** Session Atlas 为你还原熟悉的项目制、会话常驻侧边栏体验——统一管理 Codex、Claude Code、OpenCode 会话，并在桌面与手机端实时同步。
+
+面向 [Paseo](https://paseo.sh) 的项目制多 Agent 会话侧边栏插件（Plugin ID: `session-atlas`，仓库名：`paseo-session-atlas`）。
+
+### 为什么选择 Session Atlas？
+- **零切换成本的使用心智**：按项目浏览全部会话，关闭标签页不会让对话从列表里消失，点开被归档的会话即可自动无感恢复。
+- **平滑迁移 Codex 桌面端历史**：只读扫描导入历史线程、自动保留项目标签、支持已迁移目录的路径映射、标签修复与安全撤销。
+- **两边保持一致**：重命名一次自动同步回 Codex、Claude Code 与 OpenCode；可选开启「归档守护」，避免 Paseo 关标签误归档 Codex 线程。
 
 ---
 

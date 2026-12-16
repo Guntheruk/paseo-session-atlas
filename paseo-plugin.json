@@ -1,7 +1,7 @@
 {
   "id": "session-atlas",
   "name": "Session Atlas",
-  "description": "Organize multi-agent sessions by project with cross-device sync, fast search, Codex import/undo, Archive Guard, and workspace policies.",
+  "description": "A familiar, project-grouped session sidebar for users moving from Codex Desktop or Claude Desktop to Paseo — with persistent sessions, cross-device sync, fast search, Codex import, and Archive Guard.",
   "icon": "assets/icon.png",
   "media": [
     "assets/screenshot-sidebar-en.png",
@@ -16,7 +16,7 @@
   "translations": {
     "zh-CN": {
       "name": "Session Atlas（会话图谱）",
-      "description": "按项目组织多 Agent 会话，支持跨设备同步、全局快搜、Codex 历史导入与撤销、归档守护及防重复 Workspace 策略。",
+      "description": "为从 Codex 桌面端、Claude 桌面端迁移到 Paseo 的用户打造的项目制会话侧边栏：会话常驻不消失、跨设备同步、全局快搜、Codex 历史导入与归档守护。",
       "media": [
         "assets/screenshot-sidebar-zh-CN.png",
         "assets/screenshot-search-zh-CN.png"

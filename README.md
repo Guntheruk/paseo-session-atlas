@@ -2,7 +2,14 @@
 
 English | [简体中文](./README.zh-CN.md)
 
-A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo.sh) (Plugin ID: `session-atlas`, package: `paseo-session-atlas`). It brings a Codex-desktop-style session list to Paseo with a built-in **project registry, cross-device sync, fast search, Codex import/undo, Archive Guard, cross-agent rename sync**, and **default workspace policies**.
+> **Moving from Codex Desktop or Claude Desktop to Paseo?** Session Atlas brings the familiar project-grouped, always-there session list you expect — across Codex, Claude Code, and OpenCode, synced between desktop and mobile.
+
+A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo.sh) (Plugin ID: `session-atlas`, package: `paseo-session-atlas`).
+
+### Why Session Atlas?
+- **Familiar mental model**: Browse by project instead of juggling workspaces; closing a tab never makes a conversation vanish from your sidebar, and clicking an archived session restores it automatically.
+- **Smooth Codex Desktop migration**: Read-only scan and import of existing Codex threads with project labels, path mappings for moved folders, label/title repair, and safe undo.
+- **Keep both worlds in sync**: Rename once to sync back to Codex, Claude Code, and OpenCode; optionally enable Archive Guard so closing tabs in Paseo never archives your threads in Codex.
 
 ---
 

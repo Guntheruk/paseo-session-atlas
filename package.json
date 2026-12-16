@@ -2,7 +2,7 @@
   "name": "paseo-session-atlas",
   "private": true,
   "version": "0.1.0",
-  "description": "Organize multi-agent sessions by project with cross-device sync, fast search, Codex import/undo, Archive Guard, and workspace policies.",
+  "description": "A familiar, project-grouped session sidebar for users moving from Codex Desktop or Claude Desktop to Paseo — with persistent sessions, cross-device sync, fast search, Codex import, and Archive Guard.",
   "license": "MIT",
   "repository": {
     "type": "git",

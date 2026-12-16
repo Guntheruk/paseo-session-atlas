@@ -1,4 +1,8 @@
-Session Atlas 将 Paseo 侧边栏替换为按项目组织、Codex Desktop 风格的多 Agent 会话列表。收藏、隐藏与项目注册表规则自动在主机级跨设备同步，并在同一视图内集成全局快搜、Codex 历史导入与撤销、归档守护及默认 Workspace 策略。
+Session Atlas 为 Paseo 提供了一个按项目组织的会话侧边栏，专门照顾从 **Codex 桌面端** 和 **Claude 桌面端** 迁移过来的使用习惯。
+
+在桌面端 AI 应用中，你习惯按项目浏览所有历史会话、关闭标签页也不会让对话从列表消失。Session Atlas 将这一体验带入 Paseo：把 Codex、Claude Code、OpenCode 等多 Agent 会话统一归入「置顶」「项目」「已隐藏」三区并在桌面与移动端同步；点击被 Paseo 归档的会话时自动无感恢复。
+
+针对从 Codex 桌面端迁移历史会话的场景，插件还内置只读扫描导入（支持迁移目录映射）、安全撤销、可选的「归档守护」（防止 Paseo 关标签连带归档 Codex 线程）以及跨 Agent 重命名同步。
 
 ## 启用视图
 
