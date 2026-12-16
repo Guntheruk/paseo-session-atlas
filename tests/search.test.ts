@@ -32,20 +32,20 @@ describe("parseQuery / squash", () => {
 
 describe("matches", () => {
   test("finds by title, project, workspace, directory, provider and both ids", () => {
-    const x = s("ag1", { title: "升级评估", group: "Agent记忆方案", workspace: "ws-env", cwd: "/Users/k/Docs", provider: "claude", sessionId: "01a26fe5-b34a" });
-    for (const q of ["升级", "记忆", "ws-env", "docs", "claude", "ag1", "01a26fe5"]) assert.ok(matches(x, parseQuery(q)), q);
+    const x = s("ag1", { title: "升级评估", group: "Alpha-Docs", workspace: "ws-env", cwd: "/Users/alice/Docs", provider: "claude", sessionId: "01a26fe5-b34a" });
+    for (const q of ["升级", "Alpha", "ws-env", "docs", "claude", "ag1", "01a26fe5"]) assert.ok(matches(x, parseQuery(q)), q);
     assert.ok(!matches(x, parseQuery("不存在")));
   });
   test("every word must match, in any order", () => {
-    const x = s("a", { title: "AgentsView 升级", group: "Agent记忆方案" });
-    assert.ok(matches(x, parseQuery("升级 记忆")));
-    assert.ok(matches(x, parseQuery("记忆 agentsview")));
+    const x = s("a", { title: "AgentsView 升级", group: "Alpha-Docs" });
+    assert.ok(matches(x, parseQuery("升级 Alpha")));
+    assert.ok(matches(x, parseQuery("Alpha agentsview")));
     assert.ok(!matches(x, parseQuery("升级 kubecon")));
   });
   test("a word matches with separators ignored, in either direction", () => {
     assert.ok(matches(s("a", { group: "PT-002" }), parseQuery("pt002")));
     assert.ok(matches(s("a", { group: "pt002" }), parseQuery("PT-002")));
-    assert.ok(matches(s("a", { group: "kevin-brain" }), parseQuery("kevin brain")));
+    assert.ok(matches(s("a", { group: "notes-repo" }), parseQuery("notes repo")));
   });
   test("a query of only separators matches nothing by squashing, but an empty list matches all", () => {
     assert.ok(!matches(s("a"), ["---"]));

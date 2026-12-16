@@ -3,12 +3,12 @@ import { describe, test } from "node:test";
 import { OTHER } from "../client/model/model.ts";
 import { buildRegistry, normalizeName, resolveGroup, type ResolveInput } from "../client/model/resolve.ts";
 
-const ENV = "/Users/kevin/Documents/ChatGPT/环境配置";
-const PT = "/Users/kevin/Documents/ChatGPT/PT-002";
-const PT_REPO = "/Volumes/workspace/code_work/github.com/kevin-wangzefeng/pt-002";
+const ENV = "/Users/alice/work/dev-setup";
+const PT = "/Users/alice/work/demo-app";
+const PT_REPO = "/Volumes/workspace/code/github.com/example-org/pt-002";
 
 const imported = (group: string, cwd: string): ResolveInput => ({ labels: { codexGroup: group }, cwd });
-const registry = buildRegistry([imported("环境配置", ENV), imported("PT-002", PT), imported("Plan-002", "/x/Plan-002")]);
+const registry = buildRegistry([imported("DevSetup", ENV), imported("PT-002", PT), imported("Plan-002", "/x/Plan-002")]);
 
 describe("normalizeName", () => {
   test("ignores case, hyphens, underscores and spaces", () => {
@@ -34,8 +34,8 @@ describe("resolveGroup", () => {
   });
 
   test("case 1: unlabelled session whose directory is a project root", () => {
-    assert.equal(resolveGroup({ labels: {}, cwd: ENV }, registry), "环境配置");
-    assert.equal(resolveGroup({ labels: {}, cwd: ENV, workspace: { projectName: "环境配置", projectRoot: ENV } }, registry), "环境配置");
+    assert.equal(resolveGroup({ labels: {}, cwd: ENV }, registry), "DevSetup");
+    assert.equal(resolveGroup({ labels: {}, cwd: ENV, workspace: { projectName: "DevSetup", projectRoot: ENV } }, registry), "DevSetup");
   });
 
   test("case 2: git repo pt-002 matches Codex project PT-002 by normalised name", () => {
@@ -45,8 +45,8 @@ describe("resolveGroup", () => {
   });
 
   test("case 3: a session created with + in an existing tab follows its workspace's project", () => {
-    const input = { labels: {}, cwd: `${ENV}/some/sub/dir`, workspace: { projectName: "环境配置", projectRoot: ENV } };
-    assert.equal(resolveGroup(input, registry), "环境配置");
+    const input = { labels: {}, cwd: `${ENV}/some/sub/dir`, workspace: { projectName: "DevSetup", projectRoot: ENV } };
+    assert.equal(resolveGroup(input, registry), "DevSetup");
   });
 
   test("a worktree resolves through its source project, not its own directory", () => {
@@ -76,7 +76,7 @@ describe("resolveGroup", () => {
   });
 
   test("trailing slashes do not break matching", () => {
-    assert.equal(resolveGroup({ cwd: ENV + "/" }, registry), "环境配置");
+    assert.equal(resolveGroup({ cwd: ENV + "/" }, registry), "DevSetup");
   });
 });
 
@@ -85,7 +85,7 @@ import { parseCodexProjects } from "../shared/codex-projects.ts";
 describe("Codex project list", () => {
   const state = {
     "local-projects": {
-      a: { id: "1", name: "Agent记忆方案", rootPaths: ["/d/Agent记忆方案", "/w/kevin-brain", "/w/kevin-brain.worktrees"] },
+      a: { id: "1", name: "Alpha-Docs", rootPaths: ["/d/Alpha-Docs", "/w/notes-repo", "/w/notes-repo.worktrees"] },
       b: { id: "2", name: " PT-002 ", rootPaths: ["/d/PT-002"] },
       c: { name: "", rootPaths: ["/x"] },
       d: { rootPaths: ["/y"] },
@@ -94,7 +94,7 @@ describe("Codex project list", () => {
 
   test("reads names and every root, skipping malformed entries", () => {
     const projects = parseCodexProjects(state);
-    assert.deepEqual(projects.map((p) => p.name), ["Agent记忆方案", "PT-002"]);
+    assert.deepEqual(projects.map((p) => p.name), ["Alpha-Docs", "PT-002"]);
     assert.equal(projects[0].roots.length, 3);
   });
 
@@ -107,8 +107,8 @@ describe("Codex project list", () => {
 
   test("a session in a project's second or third root resolves to that project", () => {
     const reg = buildRegistry([], parseCodexProjects(state));
-    assert.equal(resolveGroup({ cwd: "/w/kevin-brain/docs" }, reg), "Agent记忆方案");
-    assert.equal(resolveGroup({ cwd: "/w/kevin-brain.worktrees/x" }, reg), "Agent记忆方案");
+    assert.equal(resolveGroup({ cwd: "/w/notes-repo/docs" }, reg), "Alpha-Docs");
+    assert.equal(resolveGroup({ cwd: "/w/notes-repo.worktrees/x" }, reg), "Alpha-Docs");
     assert.equal(resolveGroup({ cwd: "/d/pt_002" }, reg), "PT-002");
   });
 

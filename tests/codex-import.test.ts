@@ -6,8 +6,8 @@ import { repairNeeds, type AgentInfo, displayName, findProject, groupName, label
 
 const state = parseState({
   "local-projects": {
-    a: { name: "Agent记忆方案", rootPaths: ["/docs/Agent记忆方案", "/code/kevin-brain"], createdAt: 111 },
-    b: { name: "Deep", rootPaths: ["/docs/Agent记忆方案/deep"], createdAt: 222 },
+    a: { name: "Alpha-Docs", rootPaths: ["/docs/Alpha-Docs", "/code/notes-repo"], createdAt: 111 },
+    b: { name: "Deep", rootPaths: ["/docs/Alpha-Docs/deep"], createdAt: 222 },
     c: { name: "指派的", rootPaths: [] },
   },
   "thread-project-assignments": { t1: { projectId: "c" }, t2: { projectId: "gone" } },
@@ -16,24 +16,24 @@ const state = parseState({
 
 describe("findProject", () => {
   test("an explicit assignment wins over the directory", () => {
-    assert.equal(projectName(findProject("t1", "/docs/Agent记忆方案", state)), "指派的");
+    assert.equal(projectName(findProject("t1", "/docs/Alpha-Docs", state)), "指派的");
   });
   test("an assignment to a project that no longer exists falls back to the directory", () => {
-    assert.equal(projectName(findProject("t2", "/code/kevin-brain/x", state)), "Agent记忆方案");
+    assert.equal(projectName(findProject("t2", "/code/notes-repo/x", state)), "Alpha-Docs");
   });
   test("the longest matching root wins", () => {
-    assert.equal(projectName(findProject("x", "/docs/Agent记忆方案/deep/sub", state)), "Deep");
+    assert.equal(projectName(findProject("x", "/docs/Alpha-Docs/deep/sub", state)), "Deep");
   });
   test("a projectless thread stays projectless even under a root", () => {
-    assert.equal(findProject("t3", "/docs/Agent记忆方案", state), null);
+    assert.equal(findProject("t3", "/docs/Alpha-Docs", state), null);
   });
   test("a sibling directory with the same prefix is not under the root", () => {
-    assert.equal(findProject("x", "/docs/Agent记忆方案2", state), null);
+    assert.equal(findProject("x", "/docs/Alpha-Docs2", state), null);
   });
   test("no project reads as no project, with no added time", () => {
     assert.equal(projectName(null), NO_PROJECT);
     assert.equal(projectAddedMs(null), 0);
-    assert.equal(projectAddedMs(findProject("x", "/code/kevin-brain", state)), 111);
+    assert.equal(projectAddedMs(findProject("x", "/code/notes-repo", state)), 111);
   });
   test("unexpected state files give an empty state instead of throwing", () => {
     for (const raw of [null, 5, "x", [], { "local-projects": [] }]) assert.equal(findProject("x", "/p", parseState(raw)), null);

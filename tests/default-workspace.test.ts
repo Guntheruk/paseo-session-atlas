@@ -4,17 +4,17 @@ import { DEFAULT_KEY, LEGACY_DEFAULT_KEY, pickDefaultWorkspace, primaryRoot, typ
 import { EMPTY_RULES, addRoot, renameProject } from "../client/model/rules.ts";
 
 const ws = (id: string, directory: string, over: Partial<WorkspaceLite> = {}): WorkspaceLite => ({ id, name: "x", directory, kind: "directory", agents: 0, ...over });
-const known = [{ name: "Agent记忆方案", roots: ["/d/Agent记忆方案", "/w/kevin-brain"] }];
+const known = [{ name: "Alpha-Docs", roots: ["/d/Alpha-Docs", "/w/notes-repo"] }];
 
 describe("primaryRoot", () => {
   test("a directory the user added wins over everything", () => {
-    const rules = addRoot(EMPTY_RULES, "Agent记忆方案", "/mine/");
-    assert.equal(primaryRoot({ project: "Agent记忆方案", rules, known, cwds: ["/c"] }), "/mine");
+    const rules = addRoot(EMPTY_RULES, "Alpha-Docs", "/mine/");
+    assert.equal(primaryRoot({ project: "Alpha-Docs", rules, known, cwds: ["/c"] }), "/mine");
   });
   test("otherwise the first root Codex lists, found through a renamed or differently written name", () => {
-    assert.equal(primaryRoot({ project: "agent_记忆方案", rules: EMPTY_RULES, known, cwds: [] }), "/d/Agent记忆方案");
-    const renamed = renameProject(EMPTY_RULES, "Agent记忆方案", "记忆");
-    assert.equal(primaryRoot({ project: "记忆", rules: renamed, known, cwds: [] }), "/d/Agent记忆方案");
+    assert.equal(primaryRoot({ project: "alpha_docs", rules: EMPTY_RULES, known, cwds: [] }), "/d/Alpha-Docs");
+    const renamed = renameProject(EMPTY_RULES, "Alpha-Docs", "Docs");
+    assert.equal(primaryRoot({ project: "Docs", rules: renamed, known, cwds: [] }), "/d/Alpha-Docs");
   });
   test("otherwise the directory most sessions ran in", () => {
     assert.equal(primaryRoot({ project: "新", rules: EMPTY_RULES, known: [], cwds: ["/a", "/b", "/b/", "rel"] }), "/b");

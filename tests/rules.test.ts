@@ -87,10 +87,10 @@ describe("merge and aliases", () => {
 
 describe("not a project", () => {
   test("its sessions fall to the no-project group", () => {
-    const r = setNotProject(EMPTY_RULES, "hermes-feishu", true);
-    assert.equal(applyRules("hermes-feishu", r), NO_PROJECT);
-    assert.equal(isNotProject(r, "hermes-feishu"), true);
-    assert.equal(applyRules("hermes-feishu", setNotProject(r, "hermes-feishu", false)), "hermes-feishu");
+    const r = setNotProject(EMPTY_RULES, "chat-bridge", true);
+    assert.equal(applyRules("chat-bridge", r), NO_PROJECT);
+    assert.equal(isNotProject(r, "chat-bridge"), true);
+    assert.equal(applyRules("chat-bridge", setNotProject(r, "chat-bridge", false)), "chat-bridge");
   });
   test("works for a renamed project", () => {
     const named = renameProject(EMPTY_RULES, "x", "渠道");
