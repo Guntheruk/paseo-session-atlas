@@ -1,7 +1,8 @@
 import { useCallback, useContext, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import type { AgentRef, PluginSidebarViewProps } from "@getpaseo/plugin/client";
+import { useAgent, type AgentRef, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, ProviderIcon } from "@getpaseo/plugin/client/ui";
+import { resolveLiveTitle } from "../model/session-data.ts";
 import {
   GROUP_LIMIT,
   NO_PROJECT,
@@ -320,26 +321,7 @@ function WorkspaceHeader({ name, count, colors }: { name: string; count: number;
   );
 }
 
-export function SessionRow({
-  session,
-  mode,
-  projectHidden,
-  view,
-  style,
-  now,
-  compact,
-  busy,
-  selected,
-  liveRef,
-  manual,
-  reorder,
-  ids,
-  onOpen,
-  onPin,
-  onHide,
-  onMove,
-  onMenu,
-}: {
+export interface SessionRowProps {
   session: Session;
   mode: Mode;
   projectHidden: boolean;
@@ -358,7 +340,40 @@ export function SessionRow({
   onHide: (id: string) => void;
   onMove: (id: string, direction: -1 | 1) => void;
   onMenu: (id: string) => void;
-}) {
+}
+
+/** Follows the live agent's title so external renames (e.g. Better Paseo) show up immediately. */
+function LiveSessionRow(props: SessionRowProps & { liveRef: AgentRef }) {
+  const liveTitle = useAgent(props.liveRef, (agent) => agent.title);
+  return <SessionRowInner {...props} displayTitle={resolveLiveTitle(liveTitle, props.session.title)} />;
+}
+
+export function SessionRow(props: SessionRowProps) {
+  if (props.liveRef) return <LiveSessionRow {...props} liveRef={props.liveRef} />;
+  return <SessionRowInner {...props} displayTitle={props.session.title} />;
+}
+
+function SessionRowInner({
+  session,
+  displayTitle,
+  mode,
+  projectHidden,
+  view,
+  style,
+  now,
+  compact,
+  busy,
+  selected,
+  liveRef,
+  manual,
+  reorder,
+  ids,
+  onOpen,
+  onPin,
+  onHide,
+  onMove,
+  onMenu,
+}: SessionRowProps & { displayTitle: string }) {
   const { t } = useT();
   const { colors } = view.theme;
   const refs = useContext(RowRefs);
@@ -372,7 +387,7 @@ export function SessionRow({
   );
   const row = useRowHover(`s:${mode}:${session.id}`, compact);
   const dragging = reorder.drag?.id === session.id ? reorder.drag : null;
-  const title = `${busy ? t("sidebar.restoringPrefix") : ""}${session.title}`;
+  const title = `${busy ? t("sidebar.restoringPrefix") : ""}${displayTitle}`;
   const muted = colors.foregroundMuted;
   const canUnhide = mode === "hidden" && !projectHidden;
   const hasTools = true;
@@ -381,7 +396,7 @@ export function SessionRow({
     <Pressable
       ref={rowRef}
       accessibilityRole="button"
-      accessibilityLabel={t("sidebar.openSession", { title: session.title })}
+      accessibilityLabel={t("sidebar.openSession", { title: displayTitle })}
       onPress={() => {
         if (reorder.recentlyDragged()) return;
         onOpen(session);

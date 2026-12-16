@@ -106,6 +106,34 @@ export function updateChangesList(known: ReadonlyMap<string, string>, update: Ag
   return have !== (agent.title ?? "");
 }
 
+export type TitleUpdateResult =
+  | { changed: true; data: SessionData; needsRefresh: false }
+  | { changed: false; data: SessionData | null; needsRefresh: boolean };
+
+/**
+ * Applies a live agent title update directly to the cached list when the session is already present,
+ * avoiding a full reload delay; requests a refresh when an unseen session appears.
+ */
+export function applyAgentTitleUpdate(data: SessionData | null, update: AgentUpdateLike): TitleUpdateResult {
+  if (update.kind !== "upsert") return { changed: false, data, needsRefresh: false };
+  const agent = (update as { agent?: { id: string; title?: string | null } }).agent;
+  if (!agent) return { changed: false, data, needsRefresh: false };
+  if (!data) return { changed: false, data: null, needsRefresh: true };
+  const index = data.agents.findIndex((a) => a.id === agent.id);
+  if (index < 0) return { changed: false, data, needsRefresh: true };
+  const existing = data.agents[index];
+  if ((existing.title ?? "") === (agent.title ?? "")) return { changed: false, data, needsRefresh: false };
+  const agents = data.agents.slice();
+  agents[index] = { ...existing, title: agent.title ?? null };
+  return { changed: true, data: { ...data, agents }, needsRefresh: false };
+}
+
+/** Picks a non-empty live title from Paseo's client store, falling back to the list snapshot title. */
+export function resolveLiveTitle(liveTitle: string | null | undefined, fallbackTitle: string): string {
+  const trimmed = (liveTitle ?? "").trim();
+  return trimmed || fallbackTitle;
+}
+
 export function knownTitles(data: SessionData | null): Map<string, string> {
   return new Map((data?.agents ?? []).map((a) => [a.id, a.title ?? ""]));
 }

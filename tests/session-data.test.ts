@@ -51,7 +51,7 @@ describe("dataSignature", () => {
   });
 });
 
-import { knownTitles, updateChangesList } from "../client/model/session-data.ts";
+import { applyAgentTitleUpdate, knownTitles, resolveLiveTitle, updateChangesList } from "../client/model/session-data.ts";
 
 describe("updateChangesList", () => {
   const known = knownTitles(data());
@@ -66,5 +66,42 @@ describe("updateChangesList", () => {
     assert.equal(updateChangesList(known, { kind: "remove", agentId: "a" }), false);
     assert.equal(updateChangesList(known, { kind: "other" }), false);
     assert.equal(updateChangesList(new Map([["a", ""]]), { kind: "upsert", agent: { id: "a", title: null } }), false);
+  });
+});
+
+describe("applyAgentTitleUpdate", () => {
+  test("patches an existing session title in place without mutating the previous snapshot", () => {
+    const before = data();
+    const res = applyAgentTitleUpdate(before, { kind: "upsert", agent: { id: "a", title: "自动重命名后的标题" } });
+    assert.equal(res.changed, true);
+    assert.equal(res.needsRefresh, false);
+    assert.equal(res.data.agents[0].title, "自动重命名后的标题");
+    assert.equal(res.data.agents[1].title, "乙");
+    assert.equal(before.agents[0].title, "甲");
+    assert.notEqual(dataSignature(before), dataSignature(res.data));
+  });
+  test("requests a refresh for an unseen session or when data is not loaded yet", () => {
+    const res = applyAgentTitleUpdate(data(), { kind: "upsert", agent: { id: "new-id", title: "新会话" } });
+    assert.equal(res.changed, false);
+    assert.equal(res.needsRefresh, true);
+    const empty = applyAgentTitleUpdate(null, { kind: "upsert", agent: { id: "a", title: "甲" } });
+    assert.equal(empty.changed, false);
+    assert.equal(empty.needsRefresh, true);
+  });
+  test("ignores unchanged titles, removals, and unknown event kinds", () => {
+    const before = data();
+    assert.deepEqual(applyAgentTitleUpdate(before, { kind: "upsert", agent: { id: "a", title: "甲" } }), { changed: false, data: before, needsRefresh: false });
+    assert.deepEqual(applyAgentTitleUpdate(before, { kind: "remove", agentId: "a" }), { changed: false, data: before, needsRefresh: false });
+    assert.deepEqual(applyAgentTitleUpdate(before, { kind: "other" }), { changed: false, data: before, needsRefresh: false });
+  });
+});
+
+describe("resolveLiveTitle", () => {
+  test("prefers non-empty live title and falls back when blank or null", () => {
+    assert.equal(resolveLiveTitle("  实时标题  ", "旧标题"), "实时标题");
+    assert.equal(resolveLiveTitle("", "旧标题"), "旧标题");
+    assert.equal(resolveLiveTitle("   ", "旧标题"), "旧标题");
+    assert.equal(resolveLiveTitle(null, "旧标题"), "旧标题");
+    assert.equal(resolveLiveTitle(undefined, "旧标题"), "旧标题");
   });
 });

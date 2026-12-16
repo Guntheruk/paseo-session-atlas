@@ -3,7 +3,7 @@ import { getPaseoClient, type PluginClientContext } from "@getpaseo/plugin/clien
 import { loadSessionData, pingHost, type Statics } from "../model/data.ts";
 import { startLagProbe } from "../model/lag-probe.ts";
 import { withTimeout } from "../model/timeout.ts";
-import { dataSignature, decodeCache, encodeCache, knownTitles, resolveSessions, updateChangesList, type SessionData } from "../model/session-data.ts";
+import { applyAgentTitleUpdate, dataSignature, decodeCache, encodeCache, resolveSessions, type AgentUpdateLike, type SessionData } from "../model/session-data.ts";
 import type { Rules } from "../model/rules.ts";
 import type { Session } from "../model/model.ts";
 
@@ -142,16 +142,49 @@ export function useSessions(client: PluginClientContext, hostId: string | null, 
     return () => clearInterval(timer);
   }, [refresh]);
 
-  /** A title changed elsewhere, such as in a Paseo tab, shows up without waiting for the next scheduled reload. */
+  /** A title changed elsewhere, such as by Better Paseo auto-rename or a Paseo tab, updates immediately without waiting for the next scheduled reload. */
   useEffect(() => {
     if (!hostId) return;
+    let cancelled = false;
+    let release: (() => Promise<void> | void) | null = null;
+    let unsubscribe: (() => void) | undefined;
     try {
-      return getPaseoClient(hostId).agents.subscribe((update) => {
-        if (updateChangesList(knownTitles(dataRef.current), update as never)) refresh();
+      const paseo = getPaseoClient(hostId);
+      unsubscribe = paseo.agents.subscribe((update) => {
+        const applied = applyAgentTitleUpdate(dataRef.current, update as AgentUpdateLike);
+        if (applied.changed) {
+          signature.current = dataSignature(applied.data);
+          setData(applied.data);
+        } else if (applied.needsRefresh) {
+          refresh();
+        }
       });
+      // `agents.subscribe` only receives events while a daemon `observeAgents` stream is open on this client.
+      void paseo.agents
+        .list({
+          filter: { includeArchived: true, excludeSubagents: true },
+          page: { limit: 1 },
+          subscribe: {},
+        })
+        .then((result) => {
+          const sub = result.subscription;
+          if (cancelled) {
+            void sub?.release().catch(() => undefined);
+          } else {
+            release = () => sub?.release();
+          }
+        })
+        .catch(() => undefined);
     } catch {
       return undefined;
     }
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+      const stop = release;
+      release = null;
+      if (stop) void Promise.resolve(stop()).catch(() => undefined);
+    };
   }, [hostId, refresh]);
 
   const sessions = useMemo(() => (data ? resolveSessions(data, rules) : null), [data, rules]);
