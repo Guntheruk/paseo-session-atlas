@@ -73,8 +73,10 @@ export function Zone({
           height: rowHeight(zone, compact),
           flexDirection: "row",
           alignItems: "center",
-          paddingLeft: PAD,
-          paddingRight: 8,
+          marginHorizontal: 6,
+          paddingLeft: PAD - 6,
+          paddingRight: 6,
+          borderRadius: 6,
           backgroundColor: row.hovered ? colors.surface2 : undefined,
           zIndex: row.tip ? 30 : 0,
         }}
@@ -184,10 +186,12 @@ export function GroupView(props: GroupProps) {
           style={{
             height: rowHeight(project, props.compact),
             marginTop: 4,
+            marginHorizontal: 6,
             flexDirection: "row",
             alignItems: "center",
-            paddingLeft: PAD,
-            paddingRight: 8,
+            paddingLeft: PAD - 6,
+            paddingRight: 6,
+            borderRadius: 6,
             backgroundColor: row.hovered ? colors.surface2 : undefined,
             zIndex: row.tip ? 30 : 0,
           }}
@@ -389,8 +393,10 @@ export function SessionRow({
         flexDirection: "row",
         alignItems: "center",
         ...(compact ? { minHeight: rowHeight(style, true), paddingVertical: 4 } : { height: rowHeight(style) }),
-        paddingLeft: INDENT,
-        paddingRight: 8,
+        marginHorizontal: 6,
+        paddingLeft: INDENT - 6,
+        paddingRight: 6,
+        borderRadius: 6,
         backgroundColor: dragging ? colors.surface2 : selected ? tint(colors.foreground, SELECTED_ALPHA, colors.surface2) : row.hovered ? tint(colors.foreground, HOVER_ALPHA, colors.surface2) : undefined,
         zIndex: dragging ? 60 : row.tip ? 30 : 0,
         ...(dragging ? { transform: [{ translateY: dragging.dy }], opacity: 0.95, borderWidth: 1, borderColor: colors.border } : {}),
@@ -398,12 +404,20 @@ export function SessionRow({
       {...row.hover}
     >
       {liveRef ? <LiveDot agentRef={liveRef} colors={colors} /> : <Dot kind={dotKind(session.status)} colors={colors} />}
-      <View style={{ marginRight: 5 }}>
-        <ProviderIcon provider={session.provider} size={12} color={muted} />
+      <View style={{ marginRight: 6 }}>
+        <ProviderIcon provider={session.provider} size={12} color={selected ? colors.foreground : muted} />
       </View>
       {compact ? (
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={2} style={{ color: style.color, fontSize: style.size, lineHeight: lineHeightFor(style.size) }}>
+          <Text
+            numberOfLines={2}
+            style={{
+              color: selected ? colors.foreground : style.color,
+              fontSize: style.size,
+              lineHeight: lineHeightFor(style.size),
+              fontWeight: selected ? "600" : "400",
+            }}
+          >
             {title}
           </Text>
           <Text numberOfLines={1} style={{ color: muted, fontSize: 11 }}>
@@ -411,7 +425,16 @@ export function SessionRow({
           </Text>
         </View>
       ) : (
-        <MarqueeText text={title} hovered={row.hovered} style={{ color: style.color, fontSize: style.size, lineHeight: lineHeightFor(style.size) }} />
+        <MarqueeText
+          text={title}
+          hovered={row.hovered}
+          style={{
+            color: selected ? colors.foreground : style.color,
+            fontSize: style.size,
+            lineHeight: lineHeightFor(style.size),
+            fontWeight: selected ? "600" : "400",
+          }}
+        />
       )}
       {mode === "pinned" && !compact ? (
         <Text numberOfLines={1} style={{ color: muted, fontSize: 11, marginLeft: 6, maxWidth: 72 }}>

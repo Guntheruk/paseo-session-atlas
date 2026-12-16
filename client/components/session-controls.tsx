@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, Text, View } from "react-native";
 import { useAgent, type AgentRef, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { dotKind, type DotKind } from "../model/model.ts";
 import { TOUCH_TOOL } from "../model/appearance.ts";
+import { HOVER_ALPHA, tint } from "../model/tint.ts";
 import { solidPin } from "./icons.ts";
 import { useT } from "../i18n.ts";
 
@@ -88,25 +89,43 @@ export const TouchContext = createContext(false);
 export const RowRefs = createContext<Map<string, unknown> | null>(null);
 
 const DOT = 7;
+const DOT_HALO = 11;
 
-function PulseDot({ style }: { style: object }) {
+function PulseDot({ style, halo }: { style: object; halo: string }) {
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 0.3, duration: 700, useNativeDriver: false }),
-        Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: false }),
+        Animated.timing(opacity, { toValue: 0.35, duration: 750, useNativeDriver: false }),
+        Animated.timing(opacity, { toValue: 1, duration: 750, useNativeDriver: false }),
       ]),
     );
     loop.start();
     return () => loop.stop();
   }, [opacity]);
-  return <Animated.View style={{ ...style, opacity }} />;
+  return (
+    <Animated.View
+      style={{
+        width: DOT_HALO,
+        height: DOT_HALO,
+        borderRadius: DOT_HALO / 2,
+        backgroundColor: halo,
+        alignItems: "center",
+        justifyContent: "center",
+        marginRight: 4,
+        marginLeft: -2,
+        opacity,
+      }}
+    >
+      <View style={style} />
+    </Animated.View>
+  );
 }
 
 export function Dot({ kind, colors }: { kind: DotKind; colors: PluginSidebarViewProps["theme"]["colors"] }) {
-  const base = { width: DOT, height: DOT, borderRadius: DOT / 2, marginRight: 5 };
-  if (kind === "working") return <PulseDot style={{ ...base, backgroundColor: colors.statusSuccess }} />;
+  const core = { width: DOT, height: DOT, borderRadius: DOT / 2 };
+  const base = { ...core, marginRight: 6 };
+  if (kind === "working") return <PulseDot style={{ ...core, backgroundColor: colors.statusSuccess }} halo={tint(colors.statusSuccess, 0.24, "transparent")} />;
   if (kind === "error") return <View style={{ ...base, backgroundColor: colors.statusDanger }} />;
   if (kind === "ready") return <View style={{ ...base, borderWidth: 1.5, borderColor: colors.statusSuccess }} />;
   return <View style={{ ...base, backgroundColor: "transparent" }} />;
@@ -122,18 +141,26 @@ const TIP_LINE = 22;
 const TOOL = 22;
 export const PROJECT_ROW = 32;
 
-export function TipBubble({ text, colors }: { text: string; colors: PluginSidebarViewProps["theme"]["colors"] }) {
+export function TipBubble({
+  text,
+  colors,
+  below = false,
+}: {
+  text: string;
+  colors: PluginSidebarViewProps["theme"]["colors"];
+  below?: boolean;
+}) {
   return (
     <View
       pointerEvents="none"
       style={{
         position: "absolute",
         right: 6,
-        top: -TIP_LINE,
+        ...(below ? { bottom: -TIP_LINE } : { top: -TIP_LINE }),
         zIndex: 40,
         paddingHorizontal: 6,
         paddingVertical: 2,
-        borderRadius: 4,
+        borderRadius: 5,
         borderWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.surface2,
@@ -162,6 +189,7 @@ export function Tool({
   onTip: (label: string | null) => void;
 }) {
   const touch = useContext(TouchContext);
+  const [hovered, setHovered] = useState(false);
   const box = touch ? TOUCH_TOOL : TOOL;
   const glyph = touch ? 18 : 13;
   return (
@@ -169,9 +197,22 @@ export function Tool({
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      onHoverIn={() => onTip(label)}
-      onHoverOut={() => onTip(null)}
-      style={{ width: box, height: box, alignItems: "center", justifyContent: "center" }}
+      onHoverIn={() => {
+        setHovered(true);
+        onTip(label);
+      }}
+      onHoverOut={() => {
+        setHovered(false);
+        onTip(null);
+      }}
+      style={{
+        width: box,
+        height: box,
+        borderRadius: 5,
+        backgroundColor: hovered && !touch ? tint(color, HOVER_ALPHA * 2.2, "transparent") : undefined,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
       {solid ? <Icon icon={{ svg: solidPin }} size={glyph} color={color} /> : <Icon name={icon ?? "Circle"} size={glyph} color={color} />}
     </Pressable>

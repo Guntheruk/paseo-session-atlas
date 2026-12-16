@@ -71,7 +71,7 @@ import { placeInOrder } from "../model/order.ts";
 import { HoverContext, HoverStore } from "./hover.ts";
 import { DEFAULT_APPEARANCE, resolveStyles } from "../model/appearance.ts";
 import { useSessions } from "../hooks/use-sessions.ts";
-import { PAD, Problem, RowRefs, Tool, TouchContext } from "./session-controls.tsx";
+import { PAD, Problem, RowRefs, TipBubble, Tool, TouchContext } from "./session-controls.tsx";
 import { GroupView, Zone } from "./session-rows.tsx";
 import { useT } from "../i18n.ts";
 
@@ -123,6 +123,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
 
   const [opening, setOpening] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [topTip, setTopTip] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const hoverStore = useMemo(() => new HoverStore(), []);
 
@@ -491,12 +492,27 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     <RowRefs.Provider value={rowRefs.current}>
     <ScrollView ref={scrollRef} onScroll={hoverStore.clear} scrollEventThrottle={50}>
       <View ref={bindContext}>
-      <View style={{ flexDirection: "row", justifyContent: "flex-end", paddingRight: 8, paddingTop: 2 }}>
-        <Tool icon="Search" label={t("sidebar.search")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "search" })} onTip={() => undefined} />
-        <Tool icon="Download" label={t("sidebar.importCodex")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "import" })} onTip={() => undefined} />
-        <Tool icon="SlidersHorizontal" label={t("sidebar.rulesOverview")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "rules" })} onTip={() => undefined} />
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 2,
+          paddingHorizontal: 8,
+          paddingTop: 4,
+          paddingBottom: 6,
+          marginBottom: 2,
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border,
+          zIndex: topTip ? 30 : 1,
+        }}
+      >
+        <Tool icon="Search" label={t("sidebar.search")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "search" })} onTip={setTopTip} />
+        <Tool icon="Download" label={t("sidebar.importCodex")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "import" })} onTip={setTopTip} />
+        <Tool icon="SlidersHorizontal" label={t("sidebar.rulesOverview")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "rules" })} onTip={setTopTip} />
         {ruleCount(rules) ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, alignSelf: "center", marginRight: 4 }}>{ruleCount(rules)}</Text> : null}
-        <Tool icon="Settings" label={t("sidebar.openSettings")} color={theme.colors.foregroundMuted} onPress={() => client.openSettings("appearance")} onTip={() => undefined} />
+        <View style={{ flex: 1 }} />
+        <Tool icon="Settings" label={t("sidebar.openSettings")} color={theme.colors.foregroundMuted} onPress={() => client.openSettings("appearance")} onTip={setTopTip} />
+        {topTip ? <TipBubble text={topTip} colors={theme.colors} below /> : null}
       </View>
       {complete ? null : <Text style={note}>{t("sidebar.loadingMore")}</Text>}
       {settings.status === "ready" && settings.values.showTimings && timings ? (
