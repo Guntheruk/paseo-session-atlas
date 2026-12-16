@@ -52,3 +52,11 @@ export function pickDefaultWorkspace(root: string, projectName: string, workspac
     [...candidates].sort((a, b) => b.agents - a.agents)[0]
   );
 }
+
+/** Finds an open draft or new-tab panel in a workspace layout, preferring a draft tab. */
+export function findNewSessionTabId(tabs: readonly { id: string; panelId: string }[]): string | null {
+  const draft = tabs.find((tab) => tab.panelId === "paseo/draft");
+  if (draft) return draft.id;
+  const newTab = tabs.find((tab) => tab.panelId === "paseo/new_tab");
+  return newTab?.id ?? null;
+}

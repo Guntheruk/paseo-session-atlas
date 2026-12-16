@@ -37,8 +37,8 @@ import {
   type Rules,
 } from "../model/rules.ts";
 import { planMerge, planRename } from "../model/actions.ts";
-import { DEFAULT_KEY, isMarkedDefault, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../model/default-workspace.ts";
-import { NewSessionMenu, ProjectMenu, RulesMenu, SessionMenu } from "./menus.tsx";
+import { DEFAULT_KEY, findNewSessionTabId, isMarkedDefault, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../model/default-workspace.ts";
+import { ProjectMenu, RulesMenu, SessionMenu } from "./menus.tsx";
 import { ImportMenu } from "./import-menu.tsx";
 import { SearchMenu } from "./search-menu.tsx";
 import { revealPlan } from "../model/reveal.ts";
@@ -221,6 +221,13 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     if (ref) {
       setOpeningWorkspace(null);
       navigation.openWorkspace(ref);
+      try {
+        const wsLayout = client.workspaceLayout?.(ref.id);
+        const tabId = wsLayout ? findNewSessionTabId(wsLayout.get().tabs) : null;
+        if (tabId) wsLayout?.focus(tabId);
+      } catch {
+        // Older hosts or an unavailable workspace layout simply keep the active tab.
+      }
       return;
     }
     const timer = setTimeout(() => {
@@ -228,7 +235,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
       setMessage("workspace 已准备好，但没能在侧边栏里找到它，请刷新后再试");
     }, 6000);
     return () => clearTimeout(timer);
-  }, [openingWorkspace, workspaceRefById, navigation]);
+  }, [openingWorkspace, workspaceRefById, navigation, client]);
 
   const unbindContext = useRef<(() => void) | undefined>(undefined);
   const rowRefs = useRef(new Map<string, unknown>());
@@ -240,7 +247,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     unbindContext.current = node ? bindSessionContextMenu(node, (id) => setMenu({ kind: "session", id })) : undefined;
   }, []);
 
-  type Menu = { kind: "project"; name: string } | { kind: "session"; id: string } | { kind: "rules" } | { kind: "import" } | { kind: "search" } | { kind: "new"; project: string };
+  type Menu = { kind: "project"; name: string } | { kind: "session"; id: string } | { kind: "rules" } | { kind: "import" } | { kind: "search" };
   const [menu, setMenu] = useState<Menu | null>(null);
   const [reveal, setReveal] = useState<string | null>(null);
   /** Scrolls to a session once its row is drawn: a folded zone or project draws nothing until it opens, so this keeps trying for a moment. */
@@ -368,38 +375,6 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     else setOpeningWorkspace(result.id);
   };
 
-  /** Starts a session in the project's default workspace; returns the reason it failed, or null. */
-  const createSession = async (project: string, provider: string, message: string): Promise<string | null> => {
-    if (!hostId) return "还没有连接到主机";
-    const workspace = await ensureDefaultWorkspace(project);
-    if ("error" in workspace) return workspace.error;
-    try {
-      const agent = await getPaseoClient(hostId).workspaces.ref(workspace.id).agents.create({
-        config: { provider },
-        ...(message.trim() ? { prompt: message.trim() } : {}),
-      });
-      saveDevice(() => ({ lastProvider: provider }));
-      refresh();
-      setOpening(agent.id);
-      return null;
-    } catch (e) {
-      return e instanceof Error ? e.message : String(e);
-    }
-  };
-
-  const [providers, setProviders] = useState<string[]>([]);
-  useEffect(() => {
-    if (menu?.kind !== "new" || !hostId) return;
-    let live = true;
-    getPaseoClient(hostId)
-      .providers.listAvailable()
-      .then((r) => live && setProviders(r.providers.filter((p) => p.available).map((p) => String(p.provider))))
-      .catch(() => live && setProviders([]));
-    return () => {
-      live = false;
-    };
-  }, [menu?.kind, hostId]);
-
   /** Returns the reason it failed, or null once the new name is in place. */
   const renameProjectTo = async (current: string, typed: string): Promise<string | null> => {
     if (!values) return "设置还没有加载好";
@@ -467,7 +442,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     liveById,
     byWorkspace: settings.status === "ready" && settings.values.showWorkspaces,
     showCount: complete,
-    onNewInProject: (name: string) => setMenu({ kind: "new", project: name }),
+    onNewInProject: (name: string) => void openDefaultWorkspace(name),
     onMenuProject: (name: string) => setMenu({ kind: "project", name }),
     onMenuSession: (id: string) => setMenu({ kind: "session", id }),
     onOpen: open,
@@ -702,17 +677,6 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
             const plan = planMerge(rules, values, menu.name, into);
             void commitRules(() => plan.rules, plan.org);
           }}
-        />
-      ) : null}
-      {menu?.kind === "new" ? (
-        <NewSessionMenu
-          project={menu.project}
-          theme={theme}
-          providers={providers}
-          initialProvider={settings.status === "ready" ? settings.values.lastProvider : ""}
-          onClose={() => setMenu(null)}
-          onCreate={(provider, text) => createSession(menu.project, provider, text)}
-          onOpenWorkspace={() => void openDefaultWorkspace(menu.project)}
         />
       ) : null}
       {menu?.kind === "search" ? (

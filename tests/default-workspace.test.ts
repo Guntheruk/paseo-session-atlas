@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DEFAULT_KEY, LEGACY_DEFAULT_KEY, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../client/model/default-workspace.ts";
+import { DEFAULT_KEY, LEGACY_DEFAULT_KEY, findNewSessionTabId, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../client/model/default-workspace.ts";
 import { EMPTY_RULES, addRoot, renameProject } from "../client/model/rules.ts";
 
 const ws = (id: string, directory: string, over: Partial<WorkspaceLite> = {}): WorkspaceLite => ({ id, name: "x", directory, kind: "directory", agents: 0, ...over });
@@ -43,5 +43,27 @@ describe("pickDefaultWorkspace", () => {
     const legacy = ws("leg", "/p", { metadata: { [LEGACY_DEFAULT_KEY]: { default: true } } });
     const busy = ws("b", "/p", { agents: 9 });
     assert.equal(pickDefaultWorkspace("/p", "P", [busy, legacy])?.id, "leg");
+  });
+});
+
+describe("findNewSessionTabId", () => {
+  test("prefers an existing draft tab, falls back to new_tab, or returns null", () => {
+    assert.equal(
+      findNewSessionTabId([
+        { id: "t1", panelId: "paseo/agent" },
+        { id: "t2", panelId: "paseo/new_tab" },
+        { id: "t3", panelId: "paseo/draft" },
+      ]),
+      "t3",
+    );
+    assert.equal(
+      findNewSessionTabId([
+        { id: "t1", panelId: "paseo/agent" },
+        { id: "t2", panelId: "paseo/new_tab" },
+      ]),
+      "t2",
+    );
+    assert.equal(findNewSessionTabId([{ id: "t1", panelId: "paseo/agent" }]), null);
+    assert.equal(findNewSessionTabId([]), null);
   });
 });
