@@ -165,7 +165,7 @@ describe("registerWorkspacePolicy", () => {
 
     // Duplicate plain workspace is marked and triggers notification
     await after({ workspace: { id: "w2", untrusted: false } }, { paseo });
-    assert.deepEqual(metadataCalls, [{ id: "w2", data: { "codex-sidebar-duplicate": { of: "w1" } } }]);
+    assert.deepEqual(metadataCalls, [{ id: "w2", data: { "session-atlas-duplicate": { of: "w1" } } }]);
     assert.equal(fake.notifications.length, 1);
 
     stop();

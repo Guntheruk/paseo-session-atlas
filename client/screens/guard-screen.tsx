@@ -88,7 +88,7 @@ export function GuardSettings({ theme }: PluginSurfaceProps) {
             <Text style={muted}>在 Codex 桌面版里，该会话可能先短暂出现在已归档里再恢复；桌面版的列表可能需要刷新才会更新。</Text>
           </SettingsRow>
           <SettingsRow label="查看结果">
-            <Text style={muted}>每次处理的结果会写入插件日志：paseo plugin logs codex-sidebar</Text>
+            <Text style={muted}>每次处理的结果会写入插件日志：paseo plugin logs session-atlas</Text>
           </SettingsRow>
         </SettingsCard>
       </SettingsSection>

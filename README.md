@@ -1,8 +1,6 @@
-# Codex Sidebar (Paseo Plugin)
+# Session Atlas (Paseo Plugin)
 
-> 注：`codex-sidebar` 为当前插件 ID（临时开发名），正式对外名称待定。
-
-面向 [Paseo](https://paseo.sh) 的项目制多 Agent 会话侧边栏插件。以 Codex Desktop 风格重新组织侧边栏会话列表，并在同一视图内集成**项目注册表、跨设备同步、全局搜索、Codex 历史导入与撤销、归档守护、多 Agent 重命名同步**以及**新建 Workspace 策略**。
+面向 [Paseo](https://paseo.sh) 的项目制多 Agent 会话侧边栏插件（Plugin ID: `session-atlas`，仓库名：`paseo-session-atlas`）。以 Codex Desktop 风格重新组织侧边栏会话列表，并在同一视图内集成**项目注册表、跨设备同步、全局搜索、Codex 历史导入与撤销、归档守护、多 Agent 重命名同步**以及**新建 Workspace 策略**。
 
 ---
 
@@ -75,17 +73,17 @@
 本地源码安装（开发或自用）：
 
 ```bash
-paseo plugin install /path/to/codex-sidebar
+paseo plugin install /path/to/paseo-session-atlas
 ```
 
 或推送到 GitHub 后通过 Git 仓库安装：
 
 ```bash
-paseo plugin install https://github.com/<your-user>/<your-repo>.git
+paseo plugin install https://github.com/<your-user>/paseo-session-atlas.git
 ```
 
 安装并启用后：
-1. 在 Paseo 侧边栏切换到「Codex 会话」视图。
+1. 在 Paseo 侧边栏切换到「Session Atlas」视图。
 2. 点击侧边栏顶部的设置图标，可进入三个设置页：
    - **外观**：字号、颜色、行距、加载耗时诊断开关
    - **新建 workspace**：重复普通 Workspace 拦截开关、暂存目录配置
@@ -134,11 +132,11 @@ npm run test:coverage
 ## 注意事项
 
 1. **「隐藏」与 Paseo 归档不同**：侧边栏中的隐藏/归档仅影响列表展示（同步到主机级 `organization` 设置），不会在 Paseo 中归档或删除会话。
-2. **归档守护默认关闭**：开启前请确认主机上存在可用的 `codex` CLI（若不在常见路径，可在「归档守护」设置页手动指定路径）。每次处理结果会写入插件日志，可用 `paseo plugin logs codex-sidebar` 查看。
+2. **归档守护默认关闭**：开启前请确认主机上存在可用的 `codex` CLI（若不在常见路径，可在「归档守护」设置页手动指定路径）。每次处理结果会写入插件日志，可用 `paseo plugin logs session-atlas` 查看。
 3. **阻止重复 Workspace 开关**：位于「新建 workspace」设置页，默认关闭。开启后会拦截同目录的非 worktree 重复创建请求，这与 Paseo 默认行为不同，请按需开启。
 4. **Codex 内部文件只读假设**：导入与项目清单依赖 Codex 的 `state_*.sqlite` 和 `.codex-global-state.json`。插件仅以只读方式读取；若 Codex 升级更改表结构，导入界面会明确提示缺失列并安全降级，不会写入错误数据。
 5. **搜索范围**：搜索弹窗只检索会话元数据（标题、项目、Workspace、目录、Provider、ID），不检索会话内部的聊天正文。
 6. **数据与配置路径**：
-   - 主机级设置：`~/.paseo/plugin-settings/codex-sidebar/`（`organization.json`、`registry.json`、`archive-guard.json` 等）
-   - 导入撤销日志：`~/.paseo/plugin-data/codex-sidebar/import-log.json`
+   - 主机级设置：`~/.paseo/plugin-settings/session-atlas/`（`organization.json`、`registry.json`、`archive-guard.json` 等）
+   - 导入撤销日志：`~/.paseo/plugin-data/session-atlas/import-log.json`（兼容读取早期 `codex-sidebar` 路径）
    - 设备端偏好与首屏缓存：保存在各客户端设备的 Paseo 插件设置中（`codex-sessions`、`session-cache`）。

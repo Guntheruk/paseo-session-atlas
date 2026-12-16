@@ -65,7 +65,7 @@ async function withAppServer<T>(command: string, spawn: SpawnFn, timeoutMs: numb
     });
 
   try {
-    await request("initialize", { clientInfo: { name: "codex-sidebar", title: "Codex sessions plugin", version: "0.1.0" } });
+    await request("initialize", { clientInfo: { name: "session-atlas", title: "Session Atlas plugin", version: "0.1.0" } });
     child.stdin.write(JSON.stringify({ method: "initialized" }) + "\n");
     return await run(request);
   } finally {

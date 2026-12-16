@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { DEFAULT_KEY, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../client/model/default-workspace.ts";
+import { DEFAULT_KEY, LEGACY_DEFAULT_KEY, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../client/model/default-workspace.ts";
 import { EMPTY_RULES, addRoot, renameProject } from "../client/model/rules.ts";
 
 const ws = (id: string, directory: string, over: Partial<WorkspaceLite> = {}): WorkspaceLite => ({ id, name: "x", directory, kind: "directory", agents: 0, ...over });
@@ -38,5 +38,10 @@ describe("pickDefaultWorkspace", () => {
     assert.equal(pickDefaultWorkspace("/p", "P", [busy, named, marked])?.id, "m");
     assert.equal(pickDefaultWorkspace("/p", "P", [busy, named])?.id, "n");
     assert.equal(pickDefaultWorkspace("/p/", "P", [ws("a", "/p", { agents: 1 }), busy])?.id, "b");
+  });
+  test("recognizes legacy codex-sidebar default metadata for backward compatibility", () => {
+    const legacy = ws("leg", "/p", { metadata: { [LEGACY_DEFAULT_KEY]: { default: true } } });
+    const busy = ws("b", "/p", { agents: 9 });
+    assert.equal(pickDefaultWorkspace("/p", "P", [busy, legacy])?.id, "leg");
   });
 });

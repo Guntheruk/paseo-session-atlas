@@ -44,5 +44,5 @@ export function noticeBody(existing: KnownWorkspace): string {
 }
 
 export function duplicateMessage(existing: KnownWorkspace): string {
-  return `这个目录已经有 workspace「${existing.name}」，请直接使用它：在“Codex 会话”侧边栏的项目行点 +，或在它的标签栏里新建会话。（可在设置 → 插件 → 新建 workspace 里关闭这项限制）`;
+  return `这个目录已经有 workspace「${existing.name}」，请直接使用它：在“Session Atlas”侧边栏的项目行点 +，或在它的标签栏里新建会话。（可在设置 → 插件 → 新建 workspace 里关闭这项限制）`;
 }

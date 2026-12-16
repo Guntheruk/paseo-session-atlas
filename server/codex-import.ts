@@ -462,8 +462,12 @@ export function registerCodexImport(server: PluginServerContext, codexCommand: (
       unarchiveThreads(command, ids, (cmd, args) => spawnProcess(cmd, args, { stdio: "pipe", env: process.env }) as unknown as ChildLike));
   const wait = deps.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
 
-  const store = () => new LogStore(join(paseoHome(), "plugin-data", "codex-sidebar", "import-log.json"), fsLog);
-  const logStore = store();
+  const logPath = join(paseoHome(), "plugin-data", "session-atlas", "import-log.json");
+  const legacyLogPath = join(paseoHome(), "plugin-data", "codex-sidebar", "import-log.json");
+  const logStore = new LogStore(logPath, {
+    read: (path: string) => fsLog.read(path) ?? (path === logPath ? fsLog.read(legacyLogPath) : null),
+    write: fsLog.write,
+  });
   const paths = server.registerSettings(importPathsSettings);
   const maps = async (): Promise<PathMap[]> => {
     const state = await paths.read();

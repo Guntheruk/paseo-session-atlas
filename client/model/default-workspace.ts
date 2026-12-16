@@ -2,7 +2,8 @@ import type { CodexProject } from "../../shared/codex-projects.ts";
 import { normalizeName } from "./resolve.ts";
 import { baseName, rootsOf, type Rules } from "./rules.ts";
 
-export const DEFAULT_KEY = "codex-sidebar";
+export const DEFAULT_KEY = "session-atlas";
+export const LEGACY_DEFAULT_KEY = "codex-sidebar";
 
 export interface WorkspaceLite {
   id: string;
@@ -19,8 +20,9 @@ function trimPath(path: string): string {
 }
 
 export function isMarkedDefault(ws: WorkspaceLite): boolean {
-  const mark = ws.metadata?.[DEFAULT_KEY] as { default?: unknown } | undefined;
-  return mark?.default === true;
+  const current = ws.metadata?.[DEFAULT_KEY] as { default?: unknown } | undefined;
+  const legacy = ws.metadata?.[LEGACY_DEFAULT_KEY] as { default?: unknown } | undefined;
+  return current?.default === true || legacy?.default === true;
 }
 
 /**

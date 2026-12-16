@@ -34,7 +34,7 @@ export function registerWorkspacePolicy(server: PluginServerContext) {
       if (!created || created.kind === "worktree") return;
       const original = originalOf({ id: workspace.id, cwd: created.directory }, known);
       if (!original) return;
-      await paseo.workspaces.ref(workspace.id).setMetadata({ "codex-sidebar-duplicate": { of: original.id } }).catch(() => undefined);
+      await paseo.workspaces.ref(workspace.id).setMetadata({ "session-atlas-duplicate": { of: original.id } }).catch(() => undefined);
       await server.notifications.send({
         title: "重复的 workspace",
         body: noticeBody(original),
