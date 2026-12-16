@@ -190,7 +190,8 @@ export function Tool({
 }) {
   const touch = useContext(TouchContext);
   const [hovered, setHovered] = useState(false);
-  const box = touch ? TOUCH_TOOL : TOOL;
+  const width = touch ? 22 : TOOL;
+  const height = touch ? TOUCH_TOOL : TOOL;
   const glyph = touch ? 14 : 13;
   return (
     <Pressable
@@ -206,8 +207,8 @@ export function Tool({
         onTip(null);
       }}
       style={{
-        width: box,
-        height: box,
+        width,
+        height,
         borderRadius: 5,
         backgroundColor: hovered && !touch ? tint(color, HOVER_ALPHA * 2.2, "transparent") : undefined,
         alignItems: "center",

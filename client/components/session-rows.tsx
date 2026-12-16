@@ -408,9 +408,10 @@ export function SessionRow({
         <ProviderIcon provider={session.provider} size={12} color={selected ? colors.foreground : muted} />
       </View>
       {compact ? (
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
           <Text
-            numberOfLines={2}
+            numberOfLines={1}
+            ellipsizeMode="tail"
             style={{
               color: selected ? colors.foreground : style.color,
               fontSize: style.size,
@@ -420,7 +421,7 @@ export function SessionRow({
           >
             {title}
           </Text>
-          <Text numberOfLines={1} style={{ color: muted, fontSize: 11 }}>
+          <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: muted, fontSize: 11 }}>
             {[formatTime(session.lastActivityAt, now), mode === "pinned" ? displayGroup(session.group, t) : ""].filter(Boolean).join(" · ")}
           </Text>
         </View>
@@ -442,7 +443,7 @@ export function SessionRow({
         </Text>
       ) : null}
       {showTools ? (
-        <View style={{ flexDirection: "row", alignItems: "center", marginLeft: compact ? 2 : 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", marginLeft: compact ? 0 : 4 }}>
           {manual && !compact ? <Grip color={muted} size={TOOL_HEIGHT} handlers={reorder.handlers(session.id, ids)} /> : null}
           {manual && compact ? (
             <Arrows color={muted} onUp={() => onMove(session.id, -1)} onDown={() => onMove(session.id, 1)} onTip={row.setTip} />

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import type { PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, Modal, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { HOVER_ALPHA, SELECTED_ALPHA, tint } from "../model/tint.ts";
@@ -347,6 +347,16 @@ export function SessionMenu(props: SessionMenuProps) {
           />
         ) : (
         <>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 4 }}
+        >
+          <Text style={{ color: theme.colors.foreground, fontSize: 13, fontWeight: "600" }}>
+            {props.title}
+          </Text>
+        </ScrollView>
+        <Divider theme={theme} />
         <MenuSection title={t("menus.actionsSection")} theme={theme}>
           <MenuRow label={t("menus.rename")} icon="Pencil" theme={theme} onPress={() => setRenaming(true)} />
           <MenuRow label={t("menus.pin")} icon="Pin" checked={props.pinned} disabled={props.hidden} theme={theme} onPress={done(props.onTogglePin)} />
