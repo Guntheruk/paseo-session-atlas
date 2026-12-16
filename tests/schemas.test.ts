@@ -12,9 +12,9 @@ describe("shared settings schemas", () => {
     assert.deepEqual(parsed.zonesCollapsed, ["hidden"]);
     assert.equal(parsed.showWorkspaces, false);
     assert.equal(parsed.showTimings, false);
-    assert.equal(parsed.zoneSize, 15);
-    assert.equal(parsed.projectSize, 12);
-    assert.equal(parsed.sessionSize, 12);
+    assert.equal(parsed.zoneSize, 14);
+    assert.equal(parsed.projectSize, 13);
+    assert.equal(parsed.sessionSize, 13);
     assert.equal(parsed.projectSort, "recent");
     assert.equal(parsed.projectSessionSort, "activity");
   });

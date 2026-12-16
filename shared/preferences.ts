@@ -20,15 +20,15 @@ export const settingsSchema = z.object({
   /** The agent last chosen when starting a session from a project row. */
   lastProvider: z.string().default(""),
 
-  zoneSize: z.number().default(15),
+  zoneSize: z.number().default(14),
   zoneColor: z.string().default(""),
-  projectSize: z.number().default(12),
+  projectSize: z.number().default(13),
   projectColor: z.string().default(""),
-  sessionSize: z.number().default(12),
+  sessionSize: z.number().default(13),
   sessionColor: z.string().default(""),
-  zoneGap: z.number().default(9),
-  projectGap: z.number().default(8),
-  sessionGap: z.number().default(6),
+  zoneGap: z.number().default(5),
+  projectGap: z.number().default(5),
+  sessionGap: z.number().default(5),
 
   // legacy: organization data from before it was shared across devices
   archived: list(),

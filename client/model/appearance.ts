@@ -38,15 +38,15 @@ export const TOUCH_TOOL = 36;
 export const TOUCH_ROW = 44;
 
 export const DEFAULT_APPEARANCE: AppearanceValues = {
-  zoneSize: 15,
+  zoneSize: 14,
   zoneColor: "",
-  projectSize: 12,
+  projectSize: 13,
   projectColor: "",
-  sessionSize: 12,
+  sessionSize: 13,
   sessionColor: "",
-  zoneGap: 9,
-  projectGap: 8,
-  sessionGap: 6,
+  zoneGap: 5,
+  projectGap: 5,
+  sessionGap: 5,
 };
 
 export const DEEP_GRAY = "#4B5563";
@@ -94,17 +94,17 @@ export function resolveStyles(values: AppearanceValues, theme: ThemeColors): Tit
   const zoneDefault = isDarkColor(theme.surface0) ? LIGHT_GRAY : DEEP_GRAY;
   return {
     zone: {
-      size: clampSize(values.zoneSize, 15),
+      size: clampSize(values.zoneSize, DEFAULT_APPEARANCE.zoneSize),
       color: pickColor(values.zoneColor, zoneDefault),
       gap: clampGap(values.zoneGap, DEFAULT_APPEARANCE.zoneGap),
     },
     project: {
-      size: clampSize(values.projectSize, 12),
+      size: clampSize(values.projectSize, DEFAULT_APPEARANCE.projectSize),
       color: pickColor(values.projectColor, theme.foreground),
       gap: clampGap(values.projectGap, DEFAULT_APPEARANCE.projectGap),
     },
     session: {
-      size: clampSize(values.sessionSize, 12),
+      size: clampSize(values.sessionSize, DEFAULT_APPEARANCE.sessionSize),
       color: pickColor(values.sessionColor, theme.foreground),
       gap: clampGap(values.sessionGap, DEFAULT_APPEARANCE.sessionGap),
     },

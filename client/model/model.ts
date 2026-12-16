@@ -293,17 +293,20 @@ export function moveInOrder(order: readonly string[], visible: readonly string[]
   return next;
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
 
 export function formatTime(ms: number, now: number): string {
   if (!ms) return "";
-  const d = new Date(ms);
-  const n = new Date(now);
-  const sameDay = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
-  if (sameDay) return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const sameYear = d.getFullYear() === n.getFullYear();
-  const md = `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  return sameYear ? md : `${d.getFullYear()}-${md}`;
+  const diff = Math.max(0, now - ms);
+  if (diff < MINUTE_MS) return "<1m";
+  if (diff < HOUR_MS) return `${Math.floor(diff / MINUTE_MS)}m`;
+  if (diff < DAY_MS) return `${Math.floor(diff / HOUR_MS)}h`;
+  const days = Math.floor(diff / DAY_MS);
+  if (days < 30) return `${days}d`;
+  if (days < 365) return `${Math.floor(days / 30)}mo`;
+  return `${Math.floor(days / 365)}y`;
 }
 
 export function toggled(list: readonly string[], value: string): string[] {

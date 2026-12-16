@@ -83,10 +83,14 @@ describe("buildGroups", () => {
 
 describe("formatTime", () => {
   const now = new Date(2026, 11, 13, 12, 0).getTime();
-  test("same day shows clock, same year month-day, older shows year", () => {
-    assert.equal(formatTime(new Date(2026, 11, 13, 9, 5).getTime(), now), "09:05");
-    assert.equal(formatTime(new Date(2026, 10, 2, 9, 5).getTime(), now), "11-02");
-    assert.equal(formatTime(new Date(2025, 10, 2, 9, 5).getTime(), now), "2025-11-02");
+  test("formats compact relative time for minutes, hours, days, months and years", () => {
+    assert.equal(formatTime(now - 20_000, now), "<1m");
+    assert.equal(formatTime(now + 5_000, now), "<1m");
+    assert.equal(formatTime(now - 14 * 60_000, now), "14m");
+    assert.equal(formatTime(now - 3 * 3_600_000, now), "3h");
+    assert.equal(formatTime(now - 5 * 86_400_000, now), "5d");
+    assert.equal(formatTime(now - 65 * 86_400_000, now), "2mo");
+    assert.equal(formatTime(now - 400 * 86_400_000, now), "1y");
     assert.equal(formatTime(0, now), "");
   });
 });
@@ -479,9 +483,9 @@ describe("resolveStyles", () => {
 
   test("defaults: bigger zone titles in deep gray, project and session follow the theme", () => {
     const s = resolveStyles(DEFAULT_APPEARANCE, light);
-    assert.deepEqual(s.zone, { size: 15, color: DEEP_GRAY, gap: 9 });
-    assert.deepEqual(s.project, { size: 12, color: "#111111", gap: 8 });
-    assert.deepEqual(s.session, { size: 12, color: "#111111", gap: 6 });
+    assert.deepEqual(s.zone, { size: 14, color: DEEP_GRAY, gap: 5 });
+    assert.deepEqual(s.project, { size: 13, color: "#111111", gap: 5 });
+    assert.deepEqual(s.session, { size: 13, color: "#111111", gap: 5 });
   });
   test("on a dark theme the default zone gray turns light so it stays readable", () => {
     assert.equal(resolveStyles(DEFAULT_APPEARANCE, dark).zone.color, LIGHT_GRAY);
@@ -492,9 +496,9 @@ describe("resolveStyles", () => {
       { ...DEFAULT_APPEARANCE, zoneSize: 17, zoneColor: "#333", projectSize: 13, projectColor: "#2563eb", sessionSize: 11 },
       dark,
     );
-    assert.deepEqual(s.zone, { size: 17, color: "#333333", gap: 9 });
-    assert.deepEqual(s.project, { size: 13, color: "#2563EB", gap: 8 });
-    assert.deepEqual(s.session, { size: 11, color: "#EEEEEE", gap: 6 });
+    assert.deepEqual(s.zone, { size: 17, color: "#333333", gap: 5 });
+    assert.deepEqual(s.project, { size: 13, color: "#2563EB", gap: 5 });
+    assert.deepEqual(s.session, { size: 11, color: "#EEEEEE", gap: 5 });
   });
   test("an invalid color or out-of-range size never breaks the layout", () => {
     const s = resolveStyles({ ...DEFAULT_APPEARANCE, zoneColor: "banana", zoneSize: 500, sessionSize: -3 }, light);
@@ -515,8 +519,8 @@ describe("row spacing", () => {
   test("defaults keep the current row heights", () => {
     const s = resolveStyles(DEFAULT_APPEARANCE, { surface0: "#FFF", foreground: "#111" });
     assert.equal(rowHeight(s.session), 28);
-    assert.equal(rowHeight(s.project), 32);
-    assert.equal(rowHeight(s.zone), 38);
+    assert.equal(rowHeight(s.project), 28);
+    assert.equal(rowHeight(s.zone), 29);
   });
   test("a row is never shorter than a hover tool, so hovering cannot change its height", () => {
     const tight = { size: 10, color: "#000", gap: 0 };

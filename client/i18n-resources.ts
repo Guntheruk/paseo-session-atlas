@@ -116,7 +116,7 @@ export const en = {
     previewRowHeight: "Row height {{height}}px",
     resetSection: "Reset",
     resetLabel: "Restore default styles",
-    resetHint: "Zone heading 15px dark gray, project & session 12px theme color, default spacing",
+    resetHint: "Zone heading 14px muted, project & session 13px theme color, compact 5px spacing",
     resetAction: "Restore",
   },
   policy: {
@@ -389,7 +389,7 @@ export const zhCN: StringShape<typeof en> = {
     previewRowHeight: "行高 {{height}}px",
     resetSection: "重置",
     resetLabel: "恢复默认样式",
-    resetHint: "区域标题 15 号深灰，项目和会话标题 12 号、跟随主题，行间距回到默认",
+    resetHint: "区域标题 14 号柔和灰，项目和会话标题 13 号、跟随主题，紧凑 5px 行间距",
     resetAction: "恢复",
   },
   policy: {
