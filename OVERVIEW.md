@@ -23,13 +23,13 @@ Use Paseo 0.21.2 or later on both the host and the app.
 ## Search and cross-agent rename
 
 - **Fast search**: Searches all sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, and session IDs. Multi-word, order-independent, separator-insensitive (`pt002` finds `PT-002`). Selecting a result opens the session, expands any collapsed zone or project, and scrolls to the row. Searches metadata only, not message bodies.
-- **Synced rename**: Renaming a session updates Paseo first and syncs the title back to supported providers — **Codex** (`codex app-server`), **Claude Code** (session JSONL), and **OpenCode** CLI.
+- **Synced rename & live titles**: Renaming a session updates Paseo first and syncs the title back to supported providers — **Codex** (`codex app-server`), **Claude Code** (session JSONL), and **OpenCode** CLI. Titles changed elsewhere (such as in a Paseo tab or by auto-title plugins) also refresh immediately in the sidebar.
 
 ## Codex import, Archive Guard, and workspace policies
 
 - **Import from Codex**: Reads Codex's `state_*.sqlite` and `.codex-global-state.json` read-only, groups unimported threads by project, supports path prefix mappings for moved folders, repairs missing labels/titles on previously imported sessions, and keeps the last 50 batches in `plugin-data/session-atlas/import-log.json` with safe undo.
 - **Archive Guard (off by default)**: When enabled, listens for Paseo archive events and automatically restores matching Codex threads via `codex app-server` if Paseo archived them as a side effect.
-- **Default workspace & duplicate protection**: Clicking **+** on a project row starts a session in its default workspace (and **(No project)** uses a configurable scratch directory). Duplicate plain workspaces are tagged with a notification; an optional setting (off by default) can also block duplicate plain workspace creation while leaving worktrees unrestricted.
+- **Default workspace & duplicate protection**: Clicking **+** on a project row opens its default workspace directly (creating it if missing and focusing any open draft or new-tab panel; **(No project)** uses a configurable scratch directory). Duplicate plain workspaces are tagged with a notification; an optional setting (off by default) can also block duplicate plain workspace creation while leaving worktrees unrestricted.
 
 ## Data and limits
 

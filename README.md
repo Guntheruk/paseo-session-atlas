@@ -32,12 +32,13 @@ A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo
 - Use the top **Organization rules** button to inspect, undo, or prune stale move rules.
 - Organization state and registry rules live in Paseo **host-wide settings**, syncing automatically across desktop and mobile clients.
 
-### 3. Cross-Agent Rename Sync
+### 3. Cross-Agent Rename Sync & Live Titles
 - Renaming a session updates Paseo first and syncs the title back to the underlying provider:
   - **Codex** via `codex app-server` (`thread/name/set`)
   - **Claude Code** by appending a standard title entry to the session JSONL
   - **OpenCode** via the `opencode` CLI
   - Other providers keep the Paseo rename and report that sync is unsupported.
+- Titles updated elsewhere (such as in a Paseo tab or by auto-title plugins like Better Paseo) refresh immediately in the sidebar via live daemon updates without waiting for a scheduled reload.
 
 ### 4. Fast Metadata Search
 - Searches all sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, Paseo ID, and provider session ID.
@@ -55,7 +56,7 @@ A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo
 - Configurable scope (all Codex sessions vs. `source=codex` imported sessions) and custom `codex` binary path.
 
 ### 7. Default Workspace & Duplicate Protection
-- Project row **+** always starts a session in that project's default workspace; **(No project)** **+** uses a configurable scratch directory (default `~/Documents/Agents/scratch`).
+- Clicking **+** on a project row directly opens that project's default workspace (creating it if needed and focusing any existing draft or new-tab panel so you can use Paseo's native composer); **(No project)** **+** uses a configurable scratch directory (default `~/Documents/Agents/scratch`).
 - Three layers of duplicate protection (worktrees are never restricted): default-workspace guidance, duplicate tagging + notification, and an optional blocking switch (off by default).
 
 ### 8. Appearance, Mobile Performance & i18n
