@@ -2,8 +2,10 @@
   "name": "paseo-session-atlas",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "files": [
+    "LICENSE",
     "paseo-plugin.json",
     "OVERVIEW.md",
     "OVERVIEW.*.md",
