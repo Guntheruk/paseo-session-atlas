@@ -66,4 +66,13 @@ describe("opencode failure paths", () => {
     await syncProviderName({ provider: "opencode/x", sessionId: "s", name: "n" }, both);
     assert.deepEqual(seen, ["codex", "opencode"]);
   });
+  test("Codex adapter falls back to labels.codexThread when persistence.sessionId is absent", async () => {
+    const calls: [string, string][] = [];
+    const r = await syncProviderName(
+      { provider: "codex/gpt-5", sessionId: "", labels: { codexThread: "thr_from_label" }, name: "重命名" },
+      [codexRenamer(async (id, name) => void calls.push([id, name]))],
+    );
+    assert.deepEqual(r, { status: "synced" });
+    assert.deepEqual(calls, [["thr_from_label", "重命名"]]);
+  });
 });

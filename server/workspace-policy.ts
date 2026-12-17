@@ -1,3 +1,4 @@
+import type { PaseoApi } from "@getpaseo/client";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -8,7 +9,7 @@ import { duplicateMessage, duplicateWorkspace, noticeBody, originalOf, workspace
  * Optionally refuses to create a second plain workspace for a directory that already has one.
  * Anything it cannot check lets the creation through: the rule must never block on its own errors.
  */
-export function registerWorkspacePolicy(server: PluginServerContext) {
+export function registerWorkspacePolicy(server: PluginServerContext, deps: { onPaseo?: (paseo: PaseoApi | undefined) => void } = {}) {
   const settings = server.registerSettings(workspacePolicySettings);
   const stop = server.addHook("workspace.create.before", async ({ request }, { paseo }) => {
     const state = await settings.read();
@@ -50,7 +51,10 @@ export function registerWorkspacePolicy(server: PluginServerContext) {
     const state = await settings.read();
     return scratchPath(state.status === "ready" ? state.values.scratchDir : "", homedir());
   };
-  server.handle(scratchInfo, async () => ({ path: await configured() }));
+  server.handle(scratchInfo, async (_input, context) => {
+    deps.onPaseo?.(context?.paseo);
+    return { path: await configured() };
+  });
   server.handle(scratchEnsure, async () => {
     const path = await configured();
     try {
