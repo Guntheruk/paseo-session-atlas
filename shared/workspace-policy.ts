@@ -4,6 +4,8 @@ import { z } from "zod";
 /** Off by default: it changes what Paseo's own "new workspace" does. */
 export const workspacePolicySchema = z.object({
   blockDuplicates: z.boolean().default(false),
+  /** Notify when a newly created workspace shares the same name as an existing one. */
+  notifyDuplicateNames: z.boolean().default(false),
   /** Where sessions with no project start; empty means the default. */
   scratchDir: z.string().default(""),
 });
@@ -45,4 +47,15 @@ export function noticeBody(existing: KnownWorkspace): string {
 
 export function duplicateMessage(existing: KnownWorkspace): string {
   return `这个目录已经有 workspace「${existing.name}」，请直接使用它：在“Session Atlas”侧边栏的项目行点 +，或在它的标签栏里新建会话。（可在设置 → 插件 → 新建 workspace 里关闭这项限制）`;
+}
+
+/** Another workspace that already has the same display name (case-insensitive, trimmed), or null. */
+export function sameNameWorkspace(created: { id: string; name: string }, workspaces: readonly KnownWorkspace[]): KnownWorkspace | null {
+  const target = created.name.trim().toLowerCase();
+  if (!target) return null;
+  return workspaces.find((w) => w.id !== created.id && w.name.trim().toLowerCase() === target) ?? null;
+}
+
+export function sameNameNoticeBody(existing: KnownWorkspace): string {
+  return `已有同名 workspace「${existing.name}」。建议修改名称以便区分，或点这条通知打开已有的。`;
 }

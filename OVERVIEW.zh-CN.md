@@ -23,13 +23,13 @@ Session Atlas 为 Paseo 提供了一个按项目组织的会话侧边栏，专�
 ## 全局搜索与跨 Agent 重命名
 
 - **全局快搜**：覆盖全部会话（含置顶、隐藏与已归档），匹配标题、项目、Workspace、目录、Provider 及会话 ID。支持多词任意顺序与忽略分隔符（如 `pt002` 可匹配 `PT-002`）；选中后自动展开折叠区域并滚动定位。仅搜索元数据，不检索消息正文。
-- **重命名同步与实时标题**：重命名会话时先更新 Paseo 标题，再自动同步回对应 Agent——已支持 **Codex**（`codex app-server`）、**Claude Code**（会话 JSONL）与 **OpenCode** CLI；外部改名（如 Paseo 标签页或自动命名插件）也会实时刷新侧边栏标题。
+- **重命名同步与实时标题**：无论在 Session Atlas、Paseo 原生标签页、CLI/MCP 还是通过自动命名插件（如 Better Paseo）修改标题，侧边栏都会实时刷新，并自动同步回对应 Agent——已支持 **Codex**（`codex app-server`）、**Claude Code**（会话 JSONL）与 **OpenCode** CLI。
 
 ## Codex 导入、归档守护与 Workspace 策略
 
 - **从 Codex 导入**：只读扫描 Codex 的 `state_*.sqlite` 与 `.codex-global-state.json`，按项目勾选导入；支持已迁移目录的路径前缀映射、修复已有导入会话的标签/标题，并在 `plugin-data/session-atlas/import-log.json` 保留最近 50 条记录以支持安全撤销。
 - **归档守护（默认关闭）**：开启后监听 Paseo 归档事件，当关闭标签页或归档连带归档 Codex 线程时，自动通过 `codex app-server` 恢复 Codex 侧线程。
-- **默认 Workspace 与防重复**：点击项目行 **+** 直接打开该项目的默认 Workspace（不存在时自动创建，若其中已有草稿页或新建标签页则自动聚焦；「(无项目)」使用可配置的暂存目录）；创建同目录重复普通 Workspace 会收到通知标记，设置页亦提供可选拦截开关（默认关闭，worktree 永不受限）。
+- **默认 Workspace 与工作区导航**：点击项目行 **+** 直接打开该项目的默认 Workspace（不存在时自动创建，若其中已有草稿页或新建标签页则自动聚焦；「(无项目)」使用可配置的暂存目录）；开启按 Workspace 分层时，点击任意普通 Workspace 或 Worktree 标题行可直达对应工作区。设置页提供可选的「重名 Workspace 提醒」与「同目录重复普通 Workspace 拦截」开关（均默认关闭，worktree 永不受限）。
 
 ## 数据与限制
 

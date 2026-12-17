@@ -3,7 +3,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { scratchEnsure, scratchInfo, scratchPath } from "../shared/scratch.ts";
-import { duplicateMessage, duplicateWorkspace, noticeBody, originalOf, workspacePolicySettings, type KnownWorkspace } from "../shared/workspace-policy.ts";
+import { duplicateMessage, duplicateWorkspace, sameNameNoticeBody, sameNameWorkspace, workspacePolicySettings, type KnownWorkspace } from "../shared/workspace-policy.ts";
 
 /**
  * Optionally refuses to create a second plain workspace for a directory that already has one.
@@ -29,21 +29,22 @@ export function registerWorkspacePolicy(server: PluginServerContext, deps: { onP
   const stopAfter = server.addHook("workspace.create.after", async ({ workspace }, { paseo }) => {
     try {
       if (workspace.untrusted) return;
+      const state = await settings.read();
+      if (state.status !== "ready" || !state.values.notifyDuplicateNames) return;
       const result = await paseo.workspaces.list({});
       const known = result.entries.map((w) => ({ id: w.id, name: w.name, directory: w.workspaceDirectory ?? w.projectRootPath, kind: w.workspaceKind }));
       const created = known.find((w) => w.id === workspace.id);
-      if (!created || created.kind === "worktree") return;
-      const original = originalOf({ id: workspace.id, cwd: created.directory }, known);
-      if (!original) return;
-      await paseo.workspaces.ref(workspace.id).setMetadata({ "session-atlas-duplicate": { of: original.id } }).catch(() => undefined);
+      if (!created) return;
+      const existing = sameNameWorkspace({ id: workspace.id, name: created.name }, known);
+      if (!existing) return;
       await server.notifications.send({
-        title: "重复的 workspace",
-        body: noticeBody(original),
-        key: `dup:${workspace.id}`,
-        open: { type: "workspace", workspaceId: original.id },
+        title: "重名的 workspace",
+        body: sameNameNoticeBody(existing),
+        key: `dup-name:${workspace.id}`,
+        open: { type: "workspace", workspaceId: existing.id },
       });
     } catch (e) {
-      console.log(`[workspace-policy] duplicate check failed: ${e instanceof Error ? e.message : e}`);
+      console.log(`[workspace-policy] duplicate-name check failed: ${e instanceof Error ? e.message : e}`);
     }
   });
 

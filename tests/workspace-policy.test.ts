@@ -21,12 +21,14 @@ describe("duplicateWorkspace", () => {
 });
 
 describe("workspacePolicySchema", () => {
-  test("blocking is off unless asked for", () => {
-    assert.equal(workspacePolicySchema.parse({}).blockDuplicates, false);
+  test("blocking and duplicate-name notifications are off unless asked for", () => {
+    const parsed = workspacePolicySchema.parse({});
+    assert.equal(parsed.blockDuplicates, false);
+    assert.equal(parsed.notifyDuplicateNames, false);
   });
 });
 
-import { noticeBody, originalOf } from "../shared/workspace-policy.ts";
+import { noticeBody, originalOf, sameNameNoticeBody, sameNameWorkspace } from "../shared/workspace-policy.ts";
 
 describe("originalOf", () => {
   test("finds the other plain workspace of the same directory, never the new one itself", () => {
@@ -39,5 +41,18 @@ describe("originalOf", () => {
   });
   test("the notice names the existing workspace", () => {
     assert.match(noticeBody(ws("old", "/p")), /项目/);
+  });
+});
+
+describe("sameNameWorkspace", () => {
+  test("matches another workspace with the same name case-insensitively and ignores self or blanks", () => {
+    const all = [
+      { id: "w1", name: "MyApp", directory: "/p", kind: "directory" },
+      { id: "w2", name: "  myapp ", directory: "/q", kind: "worktree" },
+    ];
+    assert.equal(sameNameWorkspace({ id: "w2", name: "  myapp " }, all)?.id, "w1");
+    assert.equal(sameNameWorkspace({ id: "w1", name: "MyApp" }, [all[0]]), null);
+    assert.equal(sameNameWorkspace({ id: "w3", name: "   " }, all), null);
+    assert.match(sameNameNoticeBody(all[0]), /MyApp/);
   });
 });

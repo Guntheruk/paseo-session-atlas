@@ -40,7 +40,7 @@
   - **Claude Code**：向对应会话 JSONL 追加标准标题记录
   - **OpenCode**：通过 `opencode` CLI 同步
   - 其他 Provider 会保留 Paseo 改名并提示暂不支持回写，不视为失败。
-- 外部触发的标题变更（如在 Paseo 标签页改名，或由 Better Paseo 等自动命名插件生成标题）也会通过实时订阅立即刷新侧边栏，无需等待定时重载。
+- 外部触发的标题变更（如在 Paseo 标签页改名、CLI/MCP 改名，或由 Better Paseo 等自动命名插件生成标题）不仅会通过实时订阅立即刷新侧边栏，还会在服务端通过统一的 `ProviderRenamer` 适配器层自动回写到对应的 Coding Agent（Codex / Claude Code / OpenCode）。
 
 ### 4. 全局快速搜索
 - 点击顶部放大镜打开搜索弹窗，覆盖所有会话（包括置顶、隐藏与已归档）。
@@ -59,13 +59,13 @@
 - 开启「归档守护」后，插件会监听 `agent.archive.after`，自动调用 `codex app-server` 恢复被连带归档的 Codex 线程。
 - 支持配置作用范围（全部 Codex 会话 / 仅通过标签识别的导入会话）和自定义 `codex` 可执行文件路径。
 
-### 7. 默认 Workspace 与防重复策略
-- 点击项目行 `+` 直接打开该项目的默认 Workspace（优先复用已有普通 Workspace，不存在时自动创建并标记；若工作区中已有草稿页或新建标签页则自动聚焦，便于直接使用 Paseo 原生新建界面）。
+### 7. 默认 Workspace、工作区直达与可选防重复开关
+- 点击项目行 `+`（「在默认工作区中新建」）直接打开该项目的默认 Workspace（优先复用已有普通 Workspace，不存在时自动创建并标记；若工作区中已有草稿页或新建标签页则自动聚焦，便于直接使用 Paseo 原生新建界面）。
 - `(无项目)` 行 `+` 使用可配置的暂存目录（默认 `~/Documents/Agents/scratch`，不存在时自动创建）。
-- 三层防重复机制（worktree 均不受影响）：
-  1. **引导**：项目行 `+` 始终进入默认 Workspace。
-  2. **提示**：创建同目录重复普通 Workspace 时自动标记元数据并发送直达原 Workspace 的通知。
-  3. **拦截（可选，默认关闭）**：开启后阻止为已有普通 Workspace 的目录再次创建普通 Workspace。
+- 开启「按 Workspace 分层」时，分组标题行会以图标区分普通 Workspace（`Layers`）与 git worktree（`GitBranch`），点击即可直达对应工作区。
+- 两个可选开关（均默认关闭，worktree 永不受限）：
+  1. **新建重名 Workspace 提醒**：当新建 Workspace 与已有 Workspace 重名时发送提醒通知。
+  2. **同目录重复普通 Workspace 拦截**：开启后阻止为已有普通 Workspace 的目录再次创建普通 Workspace。
 
 ### 8. 外观定制、移动端优化与多语言
 - 在「外观」设置页可调整区域 / 项目 / 会话三级字号、颜色与行距，并提供实时样例预览。

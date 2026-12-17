@@ -132,19 +132,15 @@ describe("registerWorkspacePolicy", () => {
     assert.equal(await beforeOn({ request: req }, { paseo: failingPaseo }), req);
   });
 
-  test("marks and notifies when a duplicate plain workspace is created, ignoring worktrees and untrusted", async () => {
+  test("notifies on duplicate workspace names only when notifyDuplicateNames is enabled, without mutating metadata", async () => {
     const metadataCalls: Array<{ id: string; data: unknown }> = [];
-    const fake = makeFakeServer({ settingsValues: { blockDuplicates: false, scratchDir: "" } });
-    const stop = registerWorkspacePolicy(fake.server);
-    const after = fake.hooks.get("workspace.create.after")!;
-
     const paseo = {
       workspaces: {
         list: async () => ({
           entries: [
-            { id: "w1", name: "Orig", workspaceDirectory: "/work/proj", projectRootPath: "/work/proj", workspaceKind: "directory" },
-            { id: "w2", name: "Dup", workspaceDirectory: "/work/proj", projectRootPath: "/work/proj", workspaceKind: "directory" },
-            { id: "w3", name: "WT", workspaceDirectory: "/work/proj", projectRootPath: "/work/proj", workspaceKind: "worktree" },
+            { id: "w1", name: "Proj", workspaceDirectory: "/work/proj", projectRootPath: "/work/proj", workspaceKind: "directory" },
+            { id: "w2", name: "Proj", workspaceDirectory: "/work/proj", projectRootPath: "/work/proj", workspaceKind: "directory" },
+            { id: "w3", name: "feat-branch", workspaceDirectory: "/work/proj-wt", projectRootPath: "/work/proj", workspaceKind: "worktree" },
           ],
         }),
         ref: (id: string) => ({
@@ -155,21 +151,30 @@ describe("registerWorkspacePolicy", () => {
       },
     };
 
-    // Untrusted workspace is skipped
+    // Default (off): never notifies or writes duplicate metadata
+    const off = makeFakeServer({ settingsValues: { blockDuplicates: false, notifyDuplicateNames: false, scratchDir: "" } });
+    registerWorkspacePolicy(off.server);
+    await off.hooks.get("workspace.create.after")!({ workspace: { id: "w2", untrusted: false } }, { paseo });
+    assert.equal(off.notifications.length, 0);
+    assert.equal(metadataCalls.length, 0);
+
+    // Enabled: notifies when another workspace has the same name, skips untrusted & unique names
+    const on = makeFakeServer({ settingsValues: { blockDuplicates: false, notifyDuplicateNames: true, scratchDir: "" } });
+    const stop = registerWorkspacePolicy(on.server);
+    const after = on.hooks.get("workspace.create.after")!;
+
     await after({ workspace: { id: "w2", untrusted: true } }, { paseo });
-    assert.equal(metadataCalls.length, 0);
+    assert.equal(on.notifications.length, 0);
 
-    // Worktree is skipped
     await after({ workspace: { id: "w3", untrusted: false } }, { paseo });
-    assert.equal(metadataCalls.length, 0);
+    assert.equal(on.notifications.length, 0);
 
-    // Duplicate plain workspace is marked and triggers notification
     await after({ workspace: { id: "w2", untrusted: false } }, { paseo });
-    assert.deepEqual(metadataCalls, [{ id: "w2", data: { "session-atlas-duplicate": { of: "w1" } } }]);
-    assert.equal(fake.notifications.length, 1);
+    assert.equal(on.notifications.length, 1);
+    assert.equal(metadataCalls.length, 0);
 
     stop();
-    assert.deepEqual(fake.stoppedHooks, ["workspace.create.before", "workspace.create.after"]);
+    assert.deepEqual(on.stoppedHooks, ["workspace.create.before", "workspace.create.after"]);
   });
 
   test("scratchInfo and scratchEnsure resolve and create the configured scratch directory", async () => {

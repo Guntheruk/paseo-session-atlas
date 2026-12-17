@@ -38,7 +38,7 @@ A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo
   - **Claude Code** by appending a standard title entry to the session JSONL
   - **OpenCode** via the `opencode` CLI
   - Other providers keep the Paseo rename and report that sync is unsupported.
-- Titles updated elsewhere (such as in a Paseo tab or by auto-title plugins like Better Paseo) refresh immediately in the sidebar via live daemon updates without waiting for a scheduled reload.
+- Titles updated elsewhere (such as in a Paseo tab, CLI/MCP, or by auto-title plugins like Better Paseo) refresh immediately in the sidebar via live daemon updates and are automatically synced back to the owning coding agent (Codex, Claude Code, or OpenCode) through a shared `ProviderRenamer` adapter registry.
 
 ### 4. Fast Metadata Search
 - Searches all sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, Paseo ID, and provider session ID.
@@ -55,9 +55,10 @@ A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo
 - Off by default. When enabled, watches `agent.archive.after` and restores matching Codex threads via `codex app-server` so closing tabs in Paseo does not archive your threads in Codex.
 - Configurable scope (all Codex sessions vs. `source=codex` imported sessions) and custom `codex` binary path.
 
-### 7. Default Workspace & Duplicate Protection
-- Clicking **+** on a project row directly opens that project's default workspace (creating it if needed and focusing any existing draft or new-tab panel so you can use Paseo's native composer); **(No project)** **+** uses a configurable scratch directory (default `~/Documents/Agents/scratch`).
-- Three layers of duplicate protection (worktrees are never restricted): default-workspace guidance, duplicate tagging + notification, and an optional blocking switch (off by default).
+### 7. Default Workspace, Workspace Headers & Optional Duplicate Controls
+- Clicking **+** on a project row ("New in default workspace") directly opens that project's default workspace (creating it if needed and focusing any existing draft or new-tab panel so you can use Paseo's native composer); **(No project)** **+** uses a configurable scratch directory (default `~/Documents/Agents/scratch`).
+- When **Group by workspace** is enabled, workspace headers distinguish worktrees (`GitBranch` icon) from plain workspaces (`Layers` icon) and are clickable to jump straight to that workspace.
+- Optional settings (both off by default, worktrees never restricted): **Notify on duplicate workspace names** sends a reminder when a new workspace shares a name with an existing one; **Block duplicate plain workspaces** prevents creating a second plain workspace for the same directory.
 
 ### 8. Appearance, Mobile Performance & i18n
 - Live-preview appearance settings for zone/project/session font sizes, colors, and row spacing.

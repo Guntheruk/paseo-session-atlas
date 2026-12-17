@@ -14,6 +14,7 @@ export interface Session {
   paseoArchived: boolean;
   workspaceId: string | null;
   workspace: string;
+  workspaceKind?: string;
   sessionId: string;
   status: string;
   managed: boolean;
@@ -109,7 +110,7 @@ export function lastActive(agent: AgentLike): number {
   return parseTime(agent.lastActivityAt) || parseTime(agent.updatedAt);
 }
 
-export function toSession(agent: AgentLike, group?: string, workspace = ""): Session {
+export function toSession(agent: AgentLike, group?: string, workspace = "", workspaceKind?: string): Session {
   const labels = agent.labels ?? {};
   return {
     id: agent.id,
@@ -119,6 +120,7 @@ export function toSession(agent: AgentLike, group?: string, workspace = ""): Ses
     paseoArchived: Boolean(agent.archivedAt),
     workspaceId: agent.workspaceId ?? null,
     workspace,
+    ...(workspaceKind ? { workspaceKind } : {}),
     sessionId: agent.persistence?.sessionId ?? "",
     status: agent.status ?? "",
     managed: Boolean(labels.codexThread),
@@ -342,6 +344,7 @@ export function dotKind(status: string | null | undefined): DotKind {
 export interface WorkspaceBucket {
   key: string;
   name: string;
+  kind?: string;
   items: Session[];
 }
 
@@ -355,15 +358,17 @@ export function bucketByWorkspace(items: readonly Session[]): WorkspaceBucket[] 
     const key = item.workspaceId ?? "";
     let bucket = buckets.get(key);
     if (!bucket) {
-      bucket = { key, name: item.workspace || "未知 workspace", items: [], latest: 0 };
+      bucket = { key, name: item.workspace || "未知 workspace", ...(item.workspaceKind ? { kind: item.workspaceKind } : {}), items: [], latest: 0 };
       buckets.set(key, bucket);
+    } else if (!bucket.kind && item.workspaceKind) {
+      bucket.kind = item.workspaceKind;
     }
     bucket.items.push(item);
     bucket.latest = Math.max(bucket.latest, item.lastActivityAt);
   }
   return [...buckets.values()]
     .sort((a, b) => b.latest - a.latest || collator.compare(a.name, b.name))
-    .map(({ key, name, items: list }) => ({ key, name, items: list }));
+    .map(({ key, name, kind, items: list }) => ({ key, name, ...(kind ? { kind } : {}), items: list }));
 }
 
 /** What a folded row says about the sessions hidden under it: a failure outranks running, and idle ones add nothing. */

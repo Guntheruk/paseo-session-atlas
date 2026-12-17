@@ -33,6 +33,12 @@ export function PolicySettings({ theme }: PluginSurfaceProps) {
           <Text style={warn}>{t("policy.cautionBody")}</Text>
         </SettingsRow>
         <SettingsSwitch
+          label={t("policy.notifyDuplicateNamesLabel")}
+          hint={t("policy.notifyDuplicateNamesHint")}
+          value={settings.values.notifyDuplicateNames}
+          onValueChange={(notifyDuplicateNames) => void settings.save({ ...settings.values, notifyDuplicateNames }, settings.revision)}
+        />
+        <SettingsSwitch
           label={t("policy.blockLabel")}
           hint={t("policy.blockHint")}
           value={settings.values.blockDuplicates}

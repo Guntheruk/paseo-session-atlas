@@ -147,6 +147,7 @@ export interface GroupProps {
   projectDrag?: { reorder: Reorder; ids: readonly string[] };
   onMenuProject: (name: string) => void;
   onNewInProject: (name: string) => void;
+  onOpenWorkspace?: (workspaceId: string) => void;
   onMenuSession: (id: string) => void;
 }
 
@@ -252,8 +253,19 @@ export function GroupView(props: GroupProps) {
       ) : null}
       {collapsed
         ? null
-        : (layered ? bucketByWorkspace(items) : [{ key: "", name: "", items }]).flatMap((bucket) => [
-            layered ? <WorkspaceHeader key={`ws:${bucket.key}`} name={bucket.name} count={bucket.items.length} colors={colors} /> : null,
+        : (layered ? bucketByWorkspace(items) : [{ key: "", name: "", kind: undefined, items }]).flatMap((bucket) => [
+            layered ? (
+              <WorkspaceHeader
+                key={`ws:${bucket.key}`}
+                workspaceId={bucket.key}
+                name={bucket.name}
+                kind={bucket.kind}
+                count={bucket.items.length}
+                compact={props.compact}
+                colors={colors}
+                onOpen={props.onOpenWorkspace}
+              />
+            ) : null,
             ...bucket.items.map((session) => (
             <SessionRow
               key={session.id}
@@ -295,29 +307,71 @@ export function GroupView(props: GroupProps) {
   );
 }
 
-/** A workspace's caption inside a project: its icon sits under the project icon, its name lines up with the sessions below. */
-function WorkspaceHeader({ name, count, colors }: { name: string; count: number; colors: PluginSidebarViewProps["theme"]["colors"] }) {
+/** A workspace's caption inside a project: clickable to jump straight to that workspace (or worktree). */
+function WorkspaceHeader({
+  workspaceId,
+  name,
+  kind,
+  count,
+  compact,
+  colors,
+  onOpen,
+}: {
+  workspaceId: string;
+  name: string;
+  kind?: string;
+  count: number;
+  compact: boolean;
+  colors: PluginSidebarViewProps["theme"]["colors"];
+  onOpen?: (workspaceId: string) => void;
+}) {
+  const { t } = useT();
   const mark = 11;
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        height: 22,
-        paddingLeft: PAD + (ICON - mark) / 2,
-        paddingRight: 8,
-        marginTop: 2,
-      }}
-    >
-      <Icon name="Layers" size={mark} color={colors.foregroundMuted} />
+  const row = useRowHover(`ws:${workspaceId || name}`, compact);
+  const clickable = Boolean(workspaceId && onOpen);
+  const iconName = kind === "worktree" ? "GitBranch" : "Layers";
+  const content = (
+    <>
+      <Icon name={iconName} size={mark} color={row.hovered && clickable ? colors.foreground : colors.foregroundMuted} />
       <Text
         numberOfLines={1}
-        style={{ flexShrink: 1, marginLeft: INDENT - (PAD + (ICON - mark) / 2) - mark, color: colors.foregroundMuted, fontSize: 11, fontWeight: "600" }}
+        style={{
+          flexShrink: 1,
+          marginLeft: INDENT - (PAD + (ICON - mark) / 2) - mark,
+          color: row.hovered && clickable ? colors.foreground : colors.foregroundMuted,
+          fontSize: 11,
+          fontWeight: "600",
+        }}
       >
         {name}
       </Text>
       <Text style={{ marginLeft: 6, color: colors.foregroundMuted, fontSize: 11, opacity: 0.7 }}>{count}</Text>
-    </View>
+    </>
+  );
+  const baseStyle = {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    height: 22,
+    marginHorizontal: 6,
+    paddingLeft: PAD - 6 + (ICON - mark) / 2,
+    paddingRight: 8,
+    marginTop: 2,
+    borderRadius: 6,
+  };
+  if (!clickable) return <View style={baseStyle}>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("sidebar.openWorkspace", { name })}
+      onPress={() => onOpen?.(workspaceId)}
+      style={{
+        ...baseStyle,
+        backgroundColor: row.hovered ? colors.surface2 : undefined,
+      }}
+      {...row.hover}
+    >
+      {content}
+    </Pressable>
   );
 }
 

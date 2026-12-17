@@ -443,6 +443,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     byWorkspace: settings.status === "ready" && settings.values.showWorkspaces,
     showCount: complete,
     onNewInProject: (name: string) => void openDefaultWorkspace(name),
+    onOpenWorkspace: (workspaceId: string) => setOpeningWorkspace(workspaceId),
     onMenuProject: (name: string) => setMenu({ kind: "project", name }),
     onMenuSession: (id: string) => setMenu({ kind: "session", id }),
     onOpen: open,

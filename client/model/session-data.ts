@@ -19,7 +19,7 @@ export function resolveSessions(data: SessionData, rules: Rules): Session[] {
   return data.agents.map((a) => {
     const workspace = a.workspaceId ? workspaces.get(a.workspaceId) : undefined;
     const group = movedTo(rules, a.id) ?? applyRules(resolveGroup({ labels: a.labels, cwd: a.cwd, workspace, scratch: data.scratch }, registry), rules);
-    return toSession(a, group, workspace?.name ?? "");
+    return toSession(a, group, workspace?.name ?? "", workspace?.kind);
   });
 }
 
