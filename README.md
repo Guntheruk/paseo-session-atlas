@@ -140,6 +140,10 @@ npm run test:coverage
    - Import undo log: `~/.paseo/plugin-data/session-atlas/import-log.json` (with fallback read from legacy `codex-sidebar` path)
    - Device preferences & cache: stored per client device (`codex-sessions`, `session-cache`).
 
+## Contributing
+
+Contributions, bug reports, and ideas are welcome! See [CONTRIBUTING.md](./CONTRIBUTING.md) ([简体中文](./CONTRIBUTING.zh-CN.md)) for local setup, conventions, and PR guidelines.
+
 ## License
 
 [MIT](./LICENSE)

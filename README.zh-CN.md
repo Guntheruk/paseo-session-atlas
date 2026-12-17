@@ -157,6 +157,10 @@ npm run test:coverage
    - 导入撤销日志：`~/.paseo/plugin-data/session-atlas/import-log.json`（兼容读取早期 `codex-sidebar` 路径）
    - 设备端偏好与首屏缓存：保存在各客户端设备的 Paseo 插件设置中（`codex-sessions`、`session-cache`）。
 
+## 参与贡献
+
+欢迎提交 Issue、反馈使用体验或直接提 PR！本地开发流程、架构约定和提交流程请见 [CONTRIBUTING.zh-CN.md](./CONTRIBUTING.zh-CN.md)（[English](./CONTRIBUTING.md)）。
+
 ## 许可证
 
 [MIT](./LICENSE)
