@@ -15,8 +15,8 @@ A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo
 
 ## Features
 
-### 1. Project-Organized Session Sidebar
-- **Three-zone layout**: Organizes sessions into **Pinned**, **Projects**, and **Hidden**, with sorting by activity, name, or manual drag-and-drop.
+### 1. Focus & All Dual-View Session Sidebar
+- **Focus vs. All toggle**: Pin the top toolbar and `[ Focus | All ]` switcher above the scroll area. **Focus** organizes active work into **Pinned** plus mutually exclusive, configurable time buckets (default `3d / 7d / 14d / 30d`, customizable in Appearance settings) with an **Include pinned sessions** toggle and a draggable floating scroll-to-top button. **All** preserves the full **Pinned**, **Projects**, and **Hidden** tree with activity/name/manual sorting.
 - **Automatic project resolution** (highest priority first):
   1. Manual session move
   2. Import labels (`codexGroup` / `codexProject`)
@@ -40,13 +40,14 @@ A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo
   - Other providers keep the Paseo rename and report that sync is unsupported.
 - Titles updated elsewhere (such as in a Paseo tab, CLI/MCP, or by auto-title plugins like Better Paseo) refresh immediately in the sidebar via live daemon updates and are automatically synced back to the owning coding agent (Codex, Claude Code, or OpenCode) through a shared `ProviderRenamer` adapter registry.
 
-### 4. Fast Metadata Search
-- Searches all sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, Paseo ID, and provider session ID.
-- Multi-word, order-independent, separator-insensitive (`pt002` matches `PT-002`).
-- Picking a result opens the session, expands any collapsed zone/project, and scrolls to the row.
+### 4. Unified Fast Search & Dual-Mode Cold Reservoir
+- **Working-set search**: Searches all Paseo sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, Paseo ID, and provider session ID. Multi-word, order-independent, separator-insensitive (`pt002` matches `PT-002`). Picking a result opens the session, expands any collapsed zone/project, switches out of Focus if needed, and scrolls to the row.
+- **Dual-mode Cold Reservoir (off by default)**: Configure **Settings → Cold Reservoir** to choose **Off**, **Local Native** (zero-dependency read-only Codex & Claude Code scan with per-source switches), or **AgentsView** (full-text FTS5 search, direct ID lookup, cross-machine & Web Chat history).
+- **In-Paseo Cold Read-Only Viewer & Promotion**: Clicking any cold session opens a dedicated read-only viewer inside Paseo without adding a session to your sidebar. Local native sessions promote back into Paseo in one click (`paseo import`); cross-machine and Web Chat sessions offer one-click **Copy handoff context**.
+- **Single & Bulk Cold Archive**: When a reservoir is connected, safely remove finished sessions from Paseo (`paseo delete` wrapper only; underlying provider files and reservoir remain intact) via the session `⋯` menu or the toolbar **Bulk cold archive** wizard (`Hidden > 14d`, `Paseo archived > 14d`, `Unpinned & > 30d`).
 
-### 5. Codex Import, Repair & Undo
-- **Read-only scanner**: Reads Codex's `state_*.sqlite` and `.codex-global-state.json` read-only with schema validation, grouping unimported threads by project.
+### 5. Session Import, Repair & Undo
+- **Read-only scanner**: Reads Codex's `state_*.sqlite` and `.codex-global-state.json` read-only with schema validation, grouping unimported threads by project. Supports filtering by thread UUID and surfaces a one-tap hint when already-imported threads match your query.
 - **Path prefix mappings**: Handle moved directories by mapping old prefixes to new ones (longest full-segment match) without mutating Codex data.
 - **Repair**: Backfill missing project labels (and optionally sync titles) on sessions imported through other means.
 - **History & safe undo**: Keeps the last 50 import batches; undoing archives imported sessions in Paseo (never deletes) and restores Codex threads that Paseo archived as a side effect.
@@ -89,14 +90,14 @@ paseo plugin install https://github.com/kevin-wangzefeng/paseo-session-atlas.git
 
 After enabling:
 1. Switch the Paseo sidebar view to **Session Atlas**.
-2. Click the settings icon in the sidebar toolbar to configure **Appearance**, **New Workspace**, and **Archive Guard**.
+2. Click the settings icon in the sidebar toolbar to configure **Appearance**, **New Workspace**, **Archive Guard**, and **Cold Reservoir**.
 
 ---
 
 ## Project Structure
 
 ```text
-├── index.client.tsx          # Client plugin entry (sidebar view + 3 settings screens)
+├── index.client.tsx          # Client plugin entry (sidebar view + cold viewer screen + 4 settings screens)
 ├── index.server.ts           # Server plugin entry (RPC handlers, hooks, host settings)
 ├── paseo-plugin.json         # Plugin manifest (with en / zh-CN translations)
 ├── OVERVIEW.md               # Marketplace overview (English)
