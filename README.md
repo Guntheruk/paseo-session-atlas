@@ -40,10 +40,10 @@ A project-organized multi-agent session sidebar plugin for [Paseo](https://paseo
   - Other providers keep the Paseo rename and report that sync is unsupported.
 - Titles updated elsewhere (such as in a Paseo tab, CLI/MCP, or by auto-title plugins like Better Paseo) refresh immediately in the sidebar via live daemon updates and are automatically synced back to the owning coding agent (Codex, Claude Code, or OpenCode) through a shared `ProviderRenamer` adapter registry.
 
-### 4. Unified Fast Search & Dual-Mode Cold Reservoir
+### 4. Unified Fast Search & Dual-Mode Cold Archive
 - **Working-set search**: Searches all Paseo sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, Paseo ID, and provider session ID. Multi-word, order-independent, separator-insensitive (`pt002` matches `PT-002`). Picking a result opens the session, expands any collapsed zone/project, switches out of Focus if needed, and scrolls to the row.
-- **Dual-mode Cold Reservoir (off by default)**: Configure **Settings → Cold Reservoir** to choose **Off**, **Local Native** (zero-dependency read-only Codex & Claude Code scan with per-source switches), or **AgentsView** (full-text FTS5 search, direct ID lookup, cross-machine & Web Chat history).
-- **In-Paseo Cold Read-Only Viewer & Promotion**: Clicking any cold session opens a dedicated read-only viewer inside Paseo without adding a session to your sidebar. Local native sessions promote back into Paseo in one click (`paseo import`); cross-machine and Web Chat sessions offer one-click **Copy handoff context**.
+- **Dual-mode Cold Archive (off by default)**: Configure **Settings → Cold Archive** to choose **Off**, **Local Native** (zero-dependency read-only Codex & Claude Code scan with per-source switches), or **AgentsView** (full-text FTS5 search, direct ID lookup, cross-machine & Web Chat history).
+- **In-Paseo Cold Read-Only Viewer & Resume**: Clicking any cold session opens a dedicated read-only viewer inside Paseo without adding a session to your sidebar. Local native sessions resume directly in Paseo in one click (`paseo import`); cross-machine and Web Chat sessions offer one-click **Copy handoff context**.
 - **Single & Bulk Cold Archive**: When a reservoir is connected, safely remove finished sessions from Paseo (`paseo delete` wrapper only; underlying provider files and reservoir remain intact) via the session `⋯` menu or the toolbar **Bulk cold archive** wizard (`Hidden > 14d`, `Paseo archived > 14d`, `Unpinned & > 30d`).
 
 ### 5. Session Import, Repair & Undo
@@ -90,7 +90,7 @@ paseo plugin install https://github.com/kevin-wangzefeng/paseo-session-atlas.git
 
 After enabling:
 1. Switch the Paseo sidebar view to **Session Atlas**.
-2. Click the settings icon in the sidebar toolbar to configure **Appearance**, **New Workspace**, **Archive Guard**, and **Cold Reservoir**.
+2. Click the settings icon in the sidebar toolbar to configure **Appearance**, **New Workspace**, **Archive Guard**, and **Cold Archive**.
 
 ---
 

@@ -10,7 +10,7 @@ Use Paseo 0.21.2 or later on both the host and the app.
 
 1. Open **Settings → Sidebar**.
 2. Set **View** to **Session Atlas**.
-3. Use the settings button at the top of the sidebar to adjust **Appearance**, **New Workspace**, **Archive Guard**, and **Cold Reservoir**.
+3. Use the settings button at the top of the sidebar to adjust **Appearance**, **New Workspace**, **Archive Guard**, and **Cold Archive**.
 
 ## Organize projects and sessions
 
@@ -20,10 +20,10 @@ Use Paseo 0.21.2 or later on both the host and the app.
 - **Seamless restore**: Closing a tab never removes a row from the list. Selecting a Paseo-archived session restores it automatically (reopening its workspace from disk if needed).
 - **In-place organization (`⋯`)**: Pin, hide (warm archive), cold archive (when a reservoir is connected), rename, merge projects, manage aliases and root directories, mark non-projects, move sessions, or copy titles and IDs. Open the **Organization rules** button at the top to review or undo rules in one place.
 
-## Search, Cold Reservoir, and cross-agent rename
+## Search, Cold Archive, and cross-agent rename
 
-- **Unified fast search**: Searches all Paseo working-set sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, and session IDs. When **Cold Reservoir** is enabled, search expands to cover your cold archive (including full-text message search via AgentsView).
-- **Dual-mode Cold Reservoir (off by default)**: Choose between **Local Native** (zero-dependency read-only scan of Codex and Claude Code) or **AgentsView** (multi-source full-text history). Preview any cold session in an in-Paseo **Read-Only Viewer** without cluttering the sidebar; promote local sessions back into Paseo in one click or copy handoff context for cross-machine / Web Chat sessions.
+- **Unified fast search**: Searches all Paseo working-set sessions (including pinned, hidden, and archived) across title, project, workspace, directory, provider, and session IDs. When **Cold Archive** is enabled, search expands to cover your cold archive (including full-text message search via AgentsView).
+- **Dual-mode Cold Archive (off by default)**: Choose between **Local Native** (zero-dependency read-only scan of Codex and Claude Code) or **AgentsView** (multi-source full-text history). Preview any cold session in an in-Paseo **Read-Only Viewer** without cluttering the sidebar; resume local sessions back into Paseo in one click or copy handoff context for cross-machine / Web Chat sessions.
 - **Single & bulk Cold Archive**: Safely remove finished sessions from Paseo (`paseo delete` wrapper only; underlying provider files and reservoir stay intact), with presets (`Hidden > 14d`, `Paseo archived > 14d`, `Unpinned & > 30d`), two-tap confirmation, and running-session protection.
 - **Synced rename & live titles**: Renaming a session from Session Atlas, a Paseo tab, CLI/MCP, or an auto-title plugin (such as Better Paseo) updates the sidebar immediately and syncs the title back to supported providers — **Codex** (`codex app-server`), **Claude Code** (session JSONL), and **OpenCode** CLI.
 
