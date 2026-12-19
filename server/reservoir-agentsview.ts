@@ -147,15 +147,20 @@ export async function searchAgentsView(
     const qLower = q.toLowerCase();
     const searchParams = new URLSearchParams({ q, limit: String(input.limit) });
     if (input.project) searchParams.set("project", input.project);
-    const listParams = new URLSearchParams({ limit: "500" });
+    const listParams = new URLSearchParams({ limit: "500", include_one_shot: "true" });
     if (input.project) listParams.set("project", input.project);
 
     // AgentsView /api/v1/search indexes message bodies (FTS5) but not session_id, display_name,
-    // project, or cwd. Run metadata matching alongside FTS search so pasting a session ID
-    // (e.g. ses_...) or searching by title/project always finds the session.
-    const [ftsRes, listRes] = await Promise.all([
+    // project, or cwd; /api/v1/sessions also hides one-shot sessions unless include_one_shot=true.
+    const directLookup =
+      q.includes(":") || q.includes("~")
+        ? fetchJson(`${base}/api/v1/sessions/${encodeURIComponent(q)}`, 3000, fetchFn).catch(() => null) as Promise<RawAvSession | null>
+        : Promise.resolve(null);
+
+    const [ftsRes, listRes, directRes] = await Promise.all([
       fetchJson(`${base}/api/v1/search?${searchParams}`, 5000, fetchFn).catch(() => ({ results: [] })) as Promise<{ results?: RawAvSearchResult[] }>,
       fetchJson(`${base}/api/v1/sessions?${listParams}`, 5000, fetchFn).catch(() => ({ sessions: [] })) as Promise<{ sessions?: RawAvSession[] }>,
+      directLookup,
     ]);
 
     const seen = new Set<string>();
@@ -164,6 +169,12 @@ export async function searchAgentsView(
     for (const r of ftsRes.results ?? []) {
       const id = r.session_id ?? "";
       if (id && r.snippet && !snippets.has(id)) snippets.set(id, cleanSnippet(r.snippet));
+    }
+
+    if (directRes?.id) {
+      const summary = toSummary(directRes, ctx, snippets.get(directRes.id));
+      seen.add(summary.id);
+      items.push(summary);
     }
 
     for (const raw of listRes.sessions ?? []) {
