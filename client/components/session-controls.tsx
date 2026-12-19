@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Animated, Pressable, Text, View } from "react-native";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Animated, PanResponder, Pressable, Text, View } from "react-native";
 import { useAgent, type AgentRef, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { dotKind, type DotKind } from "../model/model.ts";
@@ -227,5 +227,84 @@ export function Arrows({ color, onUp, onDown, onTip }: { color: string; onUp: ()
       <Tool icon="ChevronUp" label={t("common.moveUp")} color={color} onPress={onUp} onTip={onTip} />
       <Tool icon="ChevronDown" label={t("common.moveDown")} color={color} onPress={onDown} onTip={onTip} />
     </>
+  );
+}
+
+/**
+ * Draggable floating scroll-to-top button (`ArrowUpToLine`). Distinguishes taps (< 5px) from drags
+ * so users can move it away from bottom session actions on both desktop and mobile.
+ */
+export function ScrollTopButton({
+  colors,
+  compact,
+  label,
+  onPress,
+}: {
+  colors: PluginSidebarViewProps["theme"]["colors"];
+  compact: boolean;
+  label: string;
+  onPress: () => void;
+}) {
+  const size = compact ? 38 : 34;
+  const [pos, setPos] = useState({ right: 14, bottom: 16 });
+  const posRef = useRef(pos);
+  posRef.current = pos;
+  const origin = useRef(pos);
+  const moved = useRef(false);
+  const onPressRef = useRef(onPress);
+  onPressRef.current = onPress;
+
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4,
+        onPanResponderGrant: () => {
+          moved.current = false;
+          origin.current = posRef.current;
+        },
+        onPanResponderMove: (_, g) => {
+          if (Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4) moved.current = true;
+          if (!moved.current) return;
+          setPos({
+            right: Math.max(8, Math.min(260, origin.current.right - g.dx)),
+            bottom: Math.max(8, Math.min(480, origin.current.bottom - g.dy)),
+          });
+        },
+        onPanResponderRelease: () => {
+          if (!moved.current) onPressRef.current();
+        },
+      }),
+    [],
+  );
+
+  return (
+    <View
+      {...responder.panHandlers}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{
+        position: "absolute",
+        right: pos.right,
+        bottom: pos.bottom,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: colors.surface2,
+        borderWidth: 1,
+        borderColor: colors.border,
+        alignItems: "center",
+        justifyContent: "center",
+        zIndex: 40,
+        opacity: 0.94,
+        shadowColor: "#000",
+        shadowOpacity: 0.18,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 4,
+      }}
+    >
+      <Icon name="ArrowUpToLine" size={compact ? 17 : 15} color={colors.foreground} />
+    </View>
   );
 }

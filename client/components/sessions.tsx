@@ -75,7 +75,7 @@ import { placeInOrder } from "../model/order.ts";
 import { HoverContext, HoverStore } from "./hover.ts";
 import { DEFAULT_APPEARANCE, resolveStyles } from "../model/appearance.ts";
 import { useSessions } from "../hooks/use-sessions.ts";
-import { PAD, Problem, RowRefs, TipBubble, Tool, TouchContext } from "./session-controls.tsx";
+import { PAD, Problem, RowRefs, ScrollTopButton, TipBubble, Tool, TouchContext } from "./session-controls.tsx";
 import { GroupView, Zone } from "./session-rows.tsx";
 import { useT } from "../i18n.ts";
 
@@ -130,6 +130,8 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
   const [busy, setBusy] = useState<string | null>(null);
   const [topTip, setTopTip] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const showScrollTopRef = useRef(false);
   const hoverStore = useMemo(() => new HoverStore(), []);
 
   const latest = useRef(settings);
@@ -631,7 +633,20 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
           })}
         </View>
       </View>
-      <ScrollView style={{ flex: 1 }} ref={scrollRef} onScroll={hoverStore.clear} scrollEventThrottle={50}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 56 }}
+        ref={scrollRef}
+        onScroll={(e) => {
+          hoverStore.clear();
+          const shouldShow = (e.nativeEvent?.contentOffset?.y ?? 0) > 240;
+          if (shouldShow !== showScrollTopRef.current) {
+            showScrollTopRef.current = shouldShow;
+            setShowScrollTop(shouldShow);
+          }
+        }}
+        scrollEventThrottle={50}
+      >
       <View ref={bindContext}>
       {complete ? null : <Text style={note}>{t("sidebar.loadingMore")}</Text>}
       {settings.status === "ready" && settings.values.showTimings && timings ? (
@@ -1037,6 +1052,14 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
         : null}
       </View>
       </ScrollView>
+      {showScrollTop ? (
+        <ScrollTopButton
+          colors={theme.colors}
+          compact={compact}
+          label={t("sidebar.scrollToTop")}
+          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+        />
+      ) : null}
     </View>
     </RowRefs.Provider>
     </TouchContext.Provider>
