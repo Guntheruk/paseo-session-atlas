@@ -90,7 +90,7 @@ export function Zone({
         </View>
         <View style={{ flex: 1 }} />
         {collapsed && summary && summary !== "none" ? <Dot kind={summary} colors={colors} /> : null}
-        <Tool icon="ArrowUpDown" label={t("common.sort")} color={colors.foregroundMuted} onPress={() => setSortOpen((o) => !o)} onTip={row.setTip} />
+        {sorts.length > 0 ? <Tool icon="ArrowUpDown" label={t("common.sort")} color={colors.foregroundMuted} onPress={() => setSortOpen((o) => !o)} onTip={row.setTip} /> : null}
         {row.tip ? <TipBubble text={row.tip} colors={colors} /> : null}
       </Pressable>
       {collapsed ? null : (

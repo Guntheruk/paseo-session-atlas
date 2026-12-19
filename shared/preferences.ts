@@ -17,10 +17,16 @@ export const settingsSchema = z.object({
   showWorkspaces: z.boolean().default(false),
   /** A line at the top of the list saying how long each loading step took. */
   showTimings: z.boolean().default(false),
-  /** Sidebar view mode: "focus" shows pinned + recent active sessions; "all" shows the full project tree. */
+  /** Sidebar view mode: "focus" shows pinned + mutually exclusive time buckets; "all" shows the full project tree. */
   viewMode: z.enum(["focus", "all"]).default("all"),
-  /** Rolling activity window (in days) for auto-folding older sessions in Focus view. */
+  /** Rolling activity window (legacy; kept for settings compatibility). */
   focusDays: z.number().default(7),
+  /** Whether Focus time buckets also include pinned sessions. */
+  focusIncludePinned: z.boolean().default(false),
+  /** Comma-separated day boundaries for Focus time buckets (e.g. "3, 7, 14, 30"). */
+  focusBuckets: z.string().default("3, 7, 14, 30"),
+  /** Focus bucket keys whose collapsed state has been flipped from their default. */
+  focusBucketsToggled: list(),
   /** The agent last chosen when starting a session from a project row. */
   lastProvider: z.string().default(""),
 

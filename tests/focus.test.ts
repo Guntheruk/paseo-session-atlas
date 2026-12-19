@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { buildFocusLayout, inFocusLayout, isFocusSession, RECENT_GROUP } from "../client/model/focus.ts";
+import { buildFocusLayout, inFocusLayout, isBucketCollapsed, parseFocusBuckets } from "../client/model/focus.ts";
 import { buildLayout, EMPTY_STATE, type Session } from "../client/model/model.ts";
 
 const DAY = 86_400_000;
-const NOW = Date.UTC(2026, 11, 19, 12, 0, 0);
+const NOW = Date.UTC(2026, 11, 20, 12, 0, 0);
 
 function session(id: string, overrides: Partial<Session> = {}): Session {
   return {
@@ -25,84 +25,71 @@ function session(id: string, overrides: Partial<Session> = {}): Session {
   };
 }
 
-describe("isFocusSession", () => {
-  test("keeps active (non-Paseo-archived) sessions regardless of age", () => {
-    const oldActive = session("old-active", { paseoArchived: false, lastActivityAt: NOW - 60 * DAY });
-    assert.equal(isFocusSession(oldActive, NOW, 7), true);
+describe("buildFocusLayout (Scheme B mutually exclusive time buckets)", () => {
+  const items = [
+    session("pin-1d", { group: "Alpha", lastActivityAt: NOW - 1 * DAY }),
+    session("pin-40d", { group: "Alpha", lastActivityAt: NOW - 40 * DAY }),
+    session("s-2d", { group: "Beta", lastActivityAt: NOW - 2 * DAY }),
+    session("s-5d", { group: "Alpha", lastActivityAt: NOW - 5 * DAY }),
+    session("s-10d", { group: "Gamma", lastActivityAt: NOW - 10 * DAY }),
+    session("s-20d", { group: "Gamma", lastActivityAt: NOW - 20 * DAY }),
+    session("s-45d", { group: "Gamma", lastActivityAt: NOW - 45 * DAY }),
+    session("hidden-1d", { group: "Beta", lastActivityAt: NOW - 1 * DAY }),
+  ];
+
+  const layout = buildLayout(items, {
+    ...EMPTY_STATE,
+    pinnedSessions: ["pin-1d", "pin-40d"],
+    archived: ["hidden-1d"],
   });
 
-  test("keeps Paseo-archived sessions within the rolling window and folds older ones", () => {
-    const recentArchived = session("recent-arch", { paseoArchived: true, lastActivityAt: NOW - 3 * DAY });
-    const oldArchived = session("old-arch", { paseoArchived: true, lastActivityAt: NOW - 10 * DAY });
-    assert.equal(isFocusSession(recentArchived, NOW, 7), true);
-    assert.equal(isFocusSession(oldArchived, NOW, 7), false);
+  test("places non-pinned non-hidden sessions into strictly mutually exclusive 3d/7d/14d/30d buckets and counts >30d", () => {
+    const focus = buildFocusLayout(layout, { now: NOW, includePinned: false });
+    const byKey = new Map(focus.buckets.map((b) => [b.key, b.group.items.map((s) => s.id)]));
+    assert.deepEqual(byKey.get("3d"), ["s-2d"]);
+    assert.deepEqual(byKey.get("7d"), ["s-5d"]);
+    assert.deepEqual(byKey.get("14d"), ["s-10d"]);
+    assert.deepEqual(byKey.get("30d"), ["s-20d"]);
+    assert.equal(focus.olderTotal, 1);
+    assert.equal(inFocusLayout(focus, "pin-1d"), true);
+    assert.equal(inFocusLayout(focus, "s-20d"), true);
+    assert.equal(inFocusLayout(focus, "s-45d"), false);
+    assert.equal(inFocusLayout(focus, "hidden-1d"), false);
   });
 
-  test("always keeps the currently open activeId session", () => {
-    const oldOpen = session("open-old", { paseoArchived: true, lastActivityAt: NOW - 90 * DAY });
-    assert.equal(isFocusSession(oldOpen, NOW, 7, "open-old"), true);
+  test("includePinned=true includes pinned sessions in their matching time buckets without counting >30d pinned in olderTotal", () => {
+    const focus = buildFocusLayout(layout, { now: NOW, includePinned: true });
+    const byKey = new Map(focus.buckets.map((b) => [b.key, b.group.items.map((s) => s.id)]));
+    assert.deepEqual(byKey.get("3d"), ["pin-1d", "s-2d"]);
+    assert.deepEqual(byKey.get("7d"), ["s-5d"]);
+    assert.equal(focus.olderTotal, 1);
   });
-});
 
-describe("buildFocusLayout", () => {
-  test("preserves pinned, builds cross-project recent list, and folds older archived sessions", () => {
-    const items = [
-      session("pin-old", { group: "Alpha", paseoArchived: true, lastActivityAt: NOW - 40 * DAY }),
-      session("hot-1", { group: "Alpha", paseoArchived: false, lastActivityAt: NOW - 1 * DAY }),
-      session("hot-2", { group: "Beta", paseoArchived: true, lastActivityAt: NOW - 2 * DAY }),
-      session("cold-1", { group: "Alpha", paseoArchived: true, lastActivityAt: NOW - 20 * DAY }),
-      session("cold-2", { group: "Gamma", paseoArchived: true, lastActivityAt: NOW - 30 * DAY }),
-      session("hidden-1", { group: "Beta", paseoArchived: false, lastActivityAt: NOW }),
-    ];
-    const layout = buildLayout(items, {
-      ...EMPTY_STATE,
-      pinnedSessions: ["pin-old"],
-      archived: ["hidden-1"],
-    });
+  test("isBucketCollapsed defaults to 3d/7d expanded and 14d/30d collapsed, and flips on toggle", () => {
+    const focus = buildFocusLayout(layout, { now: NOW });
+    const b3 = focus.buckets.find((b) => b.key === "3d")!;
+    const b14 = focus.buckets.find((b) => b.key === "14d")!;
+    assert.equal(isBucketCollapsed(b3, []), false);
+    assert.equal(isBucketCollapsed(b3, ["3d"]), true);
+    assert.equal(isBucketCollapsed(b14, []), true);
+    assert.equal(isBucketCollapsed(b14, ["14d"]), false);
+  });
 
-    const focus = buildFocusLayout(layout, { now: NOW, windowDays: 7, recentLimit: 10 });
+  test("parseFocusBuckets parses custom day lists and falls back cleanly on blank or invalid input", () => {
+    assert.deepEqual(parseFocusBuckets("14, 1, 7, 3, 7"), [1, 3, 7, 14]);
+    assert.deepEqual(parseFocusBuckets("7，30，90"), [7, 30, 90]);
+    assert.deepEqual(parseFocusBuckets("   "), [3, 7, 14, 30]);
+    assert.deepEqual(parseFocusBuckets("abc, 0, -5"), [3, 7, 14, 30]);
+
+    const custom = buildFocusLayout(layout, { now: NOW, bucketDays: [7, 90] });
+    assert.equal(custom.maxDays, 90);
     assert.deepEqual(
-      focus.pinned?.items.map((s) => s.id),
-      ["pin-old"],
-    );
-    assert.equal(focus.recent?.key, RECENT_GROUP);
-    assert.deepEqual(
-      focus.recent?.items.map((s) => s.id),
-      ["hot-1", "hot-2"],
-    );
-    assert.deepEqual(
-      focus.groups.map((g) => ({ title: g.title, ids: g.items.map((s) => s.id), older: g.olderCount })),
+      custom.buckets.map((b) => ({ key: b.key, ids: b.group.items.map((s) => s.id) })),
       [
-        { title: "Beta", ids: ["hot-2"], older: 0 },
-        { title: "Alpha", ids: ["hot-1"], older: 1 },
+        { key: "7d", ids: ["s-2d", "s-5d"] },
+        { key: "90d", ids: ["s-10d", "s-20d", "s-45d"] },
       ],
     );
-    assert.equal(focus.olderTotal, 2);
-    assert.equal(inFocusLayout(focus, "pin-old"), true);
-    assert.equal(inFocusLayout(focus, "hot-1"), true);
-    assert.equal(inFocusLayout(focus, "cold-1"), false);
-  });
-
-  test("respects recentLimit and keeps pinned projects even when all their sessions are older", () => {
-    const items = [
-      session("s1", { group: "A", lastActivityAt: NOW - 1000 }),
-      session("s2", { group: "A", lastActivityAt: NOW - 2000 }),
-      session("s3", { group: "A", lastActivityAt: NOW - 3000 }),
-      session("old-pin-proj", { group: "PinnedProj", paseoArchived: true, lastActivityAt: NOW - 30 * DAY }),
-    ];
-    const layout = buildLayout(items, {
-      ...EMPTY_STATE,
-      pinnedProjects: ["PinnedProj"],
-    });
-
-    const focus = buildFocusLayout(layout, { now: NOW, windowDays: 7, recentLimit: 2 });
-    assert.deepEqual(
-      focus.recent?.items.map((s) => s.id),
-      ["s1", "s2"],
-    );
-    const pinnedProj = focus.groups.find((g) => g.title === "PinnedProj");
-    assert.ok(pinnedProj);
-    assert.equal(pinnedProj.items.length, 0);
-    assert.equal(pinnedProj.olderCount, 1);
+    assert.equal(custom.olderTotal, 0);
   });
 });

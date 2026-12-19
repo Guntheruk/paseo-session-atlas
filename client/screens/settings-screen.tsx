@@ -107,6 +107,13 @@ export function StyleSettings({ theme }: PluginSurfaceProps) {
             value={current.showTimings}
             onValueChange={(showTimings) => save({ showTimings })}
           />
+          <SettingsInput
+            label={t("appearance.focusBucketsLabel")}
+            hint={t("appearance.focusBucketsHint")}
+            initialValue={current.focusBuckets || "3, 7, 14, 30"}
+            placeholder="3, 7, 14, 30"
+            onChangeText={(focusBuckets) => save({ focusBuckets: focusBuckets.trim() })}
+          />
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t("appearance.previewSection")}>

@@ -66,7 +66,7 @@ import {
   type SessionSort,
   type ZoneSorts,
 } from "../model/model.ts";
-import { buildFocusLayout, FOCUS_DAY_OPTIONS, inFocusLayout, type SidebarViewMode } from "../model/focus.ts";
+import { buildFocusLayout, inFocusLayout, isBucketCollapsed, parseFocusBuckets, type SidebarViewMode } from "../model/focus.ts";
 import { restoreAgent } from "../model/restore.ts";
 import { DropLine, useReorder } from "./drag.tsx";
 import { placeInOrder } from "../model/order.ts";
@@ -471,10 +471,13 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
   const current = settings.values;
   const org = orgSettings.values;
   const viewMode: SidebarViewMode = current.viewMode ?? "all";
-  const focusDays = current.focusDays ?? 7;
-  const focusLayout = buildFocusLayout(layout, { now, windowDays: focusDays, activeId });
-  const visibleGroups = viewMode === "focus" ? focusLayout.groups : layout.groups;
-  const focusDayOptions = FOCUS_DAY_OPTIONS.map((days) => ({ value: String(days), label: t("sidebar.focusDaysOption", { days }) }));
+  const focusIncludePinned = current.focusIncludePinned ?? false;
+  const focusBucketsToggled = current.focusBucketsToggled ?? [];
+  const focusBucketDays = parseFocusBuckets(current.focusBuckets);
+  const focusLayout = buildFocusLayout(layout, { now, includePinned: focusIncludePinned, bucketDays: focusBucketDays });
+  const visibleGroups = layout.groups;
+  const shownBuckets = focusLayout.buckets.filter((b) => b.group.items.length > 0);
+  const focusBucketsToRender = shownBuckets.length > 0 ? shownBuckets : focusLayout.buckets.slice(0, 1);
   // True on phones, narrow windows and touch tablets: no hover, no dragging, finger-sized controls.
   const compact = view.layout.compact || view.layout.platform !== "web";
   const zoneClosed = (key: string) => current.zonesCollapsed.includes(key);
@@ -629,111 +632,132 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
       </Zone>
 
       {viewMode === "focus" ? (
+        <>
+          <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingHorizontal: PAD, flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: focusIncludePinned }}
+              onPress={() => saveDevice((v) => ({ focusIncludePinned: !(v.focusIncludePinned ?? false) }))}
+              style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 2 }}
+            >
+              <View
+                style={{
+                  width: 13,
+                  height: 13,
+                  borderRadius: 3,
+                  borderWidth: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderColor: focusIncludePinned ? theme.colors.accent : theme.colors.border,
+                  backgroundColor: focusIncludePinned ? theme.colors.accent : undefined,
+                }}
+              >
+                {focusIncludePinned ? <Icon name="Check" size={9} color={theme.colors.accentForeground} /> : null}
+              </View>
+              <Text style={{ fontSize: 11, color: theme.colors.foregroundMuted }}>{t("sidebar.focusIncludePinned")}</Text>
+            </Pressable>
+          </View>
+          {focusBucketsToRender.map((bucket, idx) => (
+            <Zone
+              key={bucket.key}
+              view={view}
+              styles={styles}
+              compact={compact}
+              first={idx === 0}
+              title={t("sidebar.focusBucketDays", { days: bucket.days })}
+              count={bucket.group.items.length}
+              showCount={complete}
+              summary={summaryKind(bucket.group.items.map((x) => x.status))}
+              collapsed={isBucketCollapsed(bucket, focusBucketsToggled)}
+              onToggle={() => saveDevice((v) => ({ focusBucketsToggled: toggled(v.focusBucketsToggled ?? [], bucket.key) }))}
+              sorts={[]}
+              empty={t("sidebar.focusBucketEmpty")}
+              isEmpty={bucket.group.items.length === 0}
+            >
+              <GroupView
+                {...common}
+                group={bucket.group}
+                mode="recent"
+                collapsed={false}
+                expanded
+                manualProjects={false}
+                manualSessions={false}
+                onToggle={() => undefined}
+                onMore={() => undefined}
+                onPinProject={() => undefined}
+                onHideProject={() => undefined}
+                onMoveProject={() => undefined}
+                onMoveSession={() => undefined}
+                onReorderSession={() => undefined}
+              />
+            </Zone>
+          ))}
+          {focusLayout.olderTotal > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => saveDevice(() => ({ viewMode: "all" }))}
+              style={{ paddingHorizontal: PAD, paddingVertical: 8 }}
+            >
+              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+                {t("sidebar.focusOlderSummary", { count: focusLayout.olderTotal, days: focusLayout.maxDays })}
+              </Text>
+            </Pressable>
+          ) : null}
+        </>
+      ) : (
         <Zone
           view={view}
           styles={styles}
           compact={compact}
-          title={`${t("sidebar.recentZone")} · ${t("sidebar.focusDaysOption", { days: focusDays })}`}
-          count={focusLayout.recent?.items.length ?? 0}
+          title={t("sidebar.projects")}
+          count={countOf(visibleGroups)}
           showCount={complete}
-          summary={summaryKind((focusLayout.recent?.items ?? []).map((x) => x.status))}
-          collapsed={zoneClosed("recent")}
-          onToggle={() => toggleZone("recent")}
+          summary={summaryKind(visibleGroups.flatMap((g) => g.items.map((x) => x.status)))}
+          collapsed={zoneClosed("projects")}
+          onToggle={() => toggleZone("projects")}
           sorts={[
-            {
-              label: t("sidebar.focusWindow"),
-              options: focusDayOptions,
-              value: String(focusDays),
-              onChange: (value: string) => saveDevice(() => ({ focusDays: Number(value) || 7 })),
-            },
+            { label: t("sidebar.sortProject"), options: projectSorts, value: org.projectSort, onChange: (projectSort) => saveOrg(() => ({ projectSort })) },
+            { label: t("sidebar.sortSession"), options: sessionSorts, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
           ]}
-          empty={t("sidebar.recentEmpty")}
-          isEmpty={!focusLayout.recent}
+          empty={t("sidebar.projectsEmpty")}
+          isEmpty={visibleGroups.length === 0}
         >
-          {focusLayout.recent ? (
+          <View>
+          {visibleGroups.map((group) => (
             <GroupView
               {...common}
-              group={focusLayout.recent}
-              mode="recent"
-              collapsed={false}
-              expanded
-              manualProjects={false}
-              manualSessions={false}
-              onToggle={() => undefined}
-              onMore={() => undefined}
-              onPinProject={() => undefined}
-              onHideProject={() => undefined}
-              onMoveProject={() => undefined}
-              onMoveSession={() => undefined}
-              onReorderSession={() => undefined}
+              key={group.key}
+              group={group}
+              mode="normal"
+              projectDrag={{
+                reorder: projectsReorder,
+                ids: projectTitles(group.pinned),
+              }}
+              collapsed={current.collapsed.includes(group.key)}
+              expanded={current.expanded.includes(group.key)}
+              manualProjects={org.projectSort === "manual"}
+              manualSessions={org.projectSessionSort === "manual"}
+              onToggle={() => saveDevice((v) => ({ collapsed: toggled(v.collapsed, group.key) }))}
+              onMore={() => saveDevice((v) => ({ expanded: toggled(v.expanded, group.key) }))}
+              onPinProject={() => saveOrg((v) => pinProject(v, group.title))}
+              onHideProject={() => saveOrg((v) => hideProject(v, group.title))}
+              onMoveProject={(dir) =>
+                saveOrg((v) => ({ projectOrder: moveInOrder(v.projectOrder, projectTitles(group.pinned), group.title, dir) }))
+              }
+              onMoveSession={(id, dir) =>
+                saveOrg((v) => ({ projectSessionOrder: moveInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, dir) }))
+              }
+              onReorderSession={(id, to) =>
+                saveOrg((v) => ({ projectSessionOrder: placeInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, to) }))
+              }
             />
+          ))}
+          {projectsReorder.drag?.line != null ? (
+            <DropLine y={projectsReorder.drag.line} left={PAD} color={theme.colors.accent} />
           ) : null}
+          </View>
         </Zone>
-      ) : null}
-
-      <Zone
-        view={view}
-        styles={styles}
-        compact={compact}
-        title={t("sidebar.projects")}
-        count={countOf(visibleGroups)}
-        showCount={complete}
-        summary={summaryKind(visibleGroups.flatMap((g) => g.items.map((x) => x.status)))}
-        collapsed={zoneClosed("projects")}
-        onToggle={() => toggleZone("projects")}
-        sorts={[
-          { label: t("sidebar.sortProject"), options: projectSorts, value: org.projectSort, onChange: (projectSort) => saveOrg(() => ({ projectSort })) },
-          { label: t("sidebar.sortSession"), options: sessionSorts, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
-        ]}
-        empty={t("sidebar.projectsEmpty")}
-        isEmpty={visibleGroups.length === 0 && !(viewMode === "focus" && focusLayout.olderTotal > 0)}
-      >
-        <View>
-        {viewMode === "focus" && focusLayout.olderTotal > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => saveDevice(() => ({ viewMode: "all" }))}
-            style={{ paddingHorizontal: PAD, paddingTop: 2, paddingBottom: 6 }}
-          >
-            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-              {t("sidebar.focusOlderSummary", { count: focusLayout.olderTotal })}
-            </Text>
-          </Pressable>
-        ) : null}
-        {visibleGroups.map((group) => (
-          <GroupView
-            {...common}
-            key={group.key}
-            group={group}
-            mode="normal"
-            projectDrag={{
-              reorder: projectsReorder,
-              ids: projectTitles(group.pinned),
-            }}
-            collapsed={current.collapsed.includes(group.key)}
-            expanded={current.expanded.includes(group.key)}
-            manualProjects={org.projectSort === "manual"}
-            manualSessions={org.projectSessionSort === "manual"}
-            onToggle={() => saveDevice((v) => ({ collapsed: toggled(v.collapsed, group.key) }))}
-            onMore={() => saveDevice((v) => ({ expanded: toggled(v.expanded, group.key) }))}
-            onPinProject={() => saveOrg((v) => pinProject(v, group.title))}
-            onHideProject={() => saveOrg((v) => hideProject(v, group.title))}
-            onMoveProject={(dir) =>
-              saveOrg((v) => ({ projectOrder: moveInOrder(v.projectOrder, projectTitles(group.pinned), group.title, dir) }))
-            }
-            onMoveSession={(id, dir) =>
-              saveOrg((v) => ({ projectSessionOrder: moveInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, dir) }))
-            }
-            onReorderSession={(id, to) =>
-              saveOrg((v) => ({ projectSessionOrder: placeInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, to) }))
-            }
-          />
-        ))}
-        {projectsReorder.drag?.line != null ? (
-          <DropLine y={projectsReorder.drag.line} left={PAD} color={theme.colors.accent} />
-        ) : null}
-        </View>
-      </Zone>
+      )}
 
       <Zone
         view={view}
