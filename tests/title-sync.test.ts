@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { PaseoApi } from "@getpaseo/client";
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginHookContext, PluginServerContext } from "@getpaseo/plugin/server";
+
+type PaseoApi = PluginHookContext["paseo"];
 import { claudeRenamer, codexRenamer, opencodeRenamer } from "../server/rename-sync.ts";
 import { registerTitleSync, TitleSyncTracker, type TrackedAgentUpdate } from "../server/title-sync.ts";
 

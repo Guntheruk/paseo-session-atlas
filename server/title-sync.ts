@@ -1,6 +1,7 @@
-import type { PaseoApi } from "@getpaseo/client";
-import type { PluginServerContext } from "@getpaseo/plugin/server";
+import type { PluginHookContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { syncProviderName, type ProviderRenamer, type RenameTarget, type SyncResult } from "./rename-sync.ts";
+
+type PaseoApi = PluginHookContext["paseo"];
 
 export interface TrackedAgentSnapshot {
   id: string;
