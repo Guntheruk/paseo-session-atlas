@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import {
   getPaseoClient,
@@ -448,6 +448,31 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     const id = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
+  const persistedMode: SidebarViewMode = settings.status === "ready" ? (settings.values.viewMode ?? "all") : "all";
+  const [optimisticTabMode, setOptimisticTabMode] = useState<SidebarViewMode | null>(null);
+  const [optimisticListMode, setOptimisticListMode] = useState<SidebarViewMode | null>(null);
+  useEffect(() => {
+    if (optimisticTabMode && persistedMode === optimisticTabMode) setOptimisticTabMode(null);
+    if (optimisticListMode && persistedMode === optimisticListMode) setOptimisticListMode(null);
+  }, [persistedMode, optimisticTabMode, optimisticListMode]);
+  const tabMode: SidebarViewMode = optimisticTabMode ?? persistedMode;
+  const viewMode: SidebarViewMode = optimisticListMode ?? persistedMode;
+  const switchViewMode = useCallback(
+    (next: SidebarViewMode) => {
+      if (next === tabMode) return;
+      setOptimisticTabMode(next);
+      startTransition(() => setOptimisticListMode(next));
+      saveDevice(() => ({ viewMode: next }));
+    },
+    [tabMode, saveDevice],
+  );
+  const focusIncludePinned = settings.status === "ready" ? (settings.values.focusIncludePinned ?? false) : false;
+  const focusBucketsRaw = settings.status === "ready" ? settings.values.focusBuckets : undefined;
+  const focusBucketDays = useMemo(() => parseFocusBuckets(focusBucketsRaw), [focusBucketsRaw]);
+  const focusLayout = useMemo(
+    () => buildFocusLayout(layout, { now, includePinned: focusIncludePinned, bucketDays: focusBucketDays }),
+    [layout, now, focusIncludePinned, focusBucketDays],
+  );
   const styles = useMemo(
     () => resolveStyles(settings.status === "ready" ? settings.values : DEFAULT_APPEARANCE, theme.colors),
     [settings, theme.colors],
@@ -491,11 +516,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
 
   const current = settings.values;
   const org = orgSettings.values;
-  const viewMode: SidebarViewMode = current.viewMode ?? "all";
-  const focusIncludePinned = current.focusIncludePinned ?? false;
   const focusBucketsToggled = current.focusBucketsToggled ?? [];
-  const focusBucketDays = parseFocusBuckets(current.focusBuckets);
-  const focusLayout = buildFocusLayout(layout, { now, includePinned: focusIncludePinned, bucketDays: focusBucketDays });
   const visibleGroups = layout.groups;
   const shownBuckets = focusLayout.buckets.filter((b) => b.group.items.length > 0);
   const focusBucketsToRender = shownBuckets.length > 0 ? shownBuckets : focusLayout.buckets.slice(0, 1);
@@ -543,70 +564,75 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     <HoverContext.Provider value={hoverStore}>
     <TouchContext.Provider value={compact}>
     <RowRefs.Provider value={rowRefs.current}>
-    <ScrollView ref={scrollRef} onScroll={hoverStore.clear} scrollEventThrottle={50}>
-      <View ref={bindContext}>
+    <View style={{ flex: 1 }}>
       <View
         style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 2,
-          paddingHorizontal: 8,
-          paddingTop: 4,
-          paddingBottom: 6,
-          marginBottom: 2,
           borderBottomWidth: 1,
           borderBottomColor: theme.colors.border,
-          zIndex: topTip ? 30 : 1,
+          paddingBottom: 6,
+          zIndex: topTip ? 30 : 2,
         }}
       >
-        <Tool icon="Search" label={t("sidebar.search")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "search" })} onTip={setTopTip} />
-        <Tool icon="Download" label={t("sidebar.importCodex")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "import" })} onTip={setTopTip} />
-        {reservoirInfo.available ? (
-          <Tool icon="Archive" label={t("sidebar.bulkCleanup")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "cleanup" })} onTip={setTopTip} />
-        ) : null}
-        <Tool icon="SlidersHorizontal" label={t("sidebar.rulesOverview")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "rules" })} onTip={setTopTip} />
-        {ruleCount(rules) ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, alignSelf: "center", marginRight: 4 }}>{ruleCount(rules)}</Text> : null}
-        <View style={{ flex: 1 }} />
-        <Tool icon="Settings" label={t("sidebar.openSettings")} color={theme.colors.foregroundMuted} onPress={() => client.openSettings("appearance")} onTip={setTopTip} />
-        {topTip ? <TipBubble text={topTip} colors={theme.colors} below /> : null}
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 2,
+            paddingHorizontal: 8,
+            paddingTop: 4,
+            paddingBottom: 4,
+          }}
+        >
+          <Tool icon="Search" label={t("sidebar.search")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "search" })} onTip={setTopTip} />
+          <Tool icon="Download" label={t("sidebar.importCodex")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "import" })} onTip={setTopTip} />
+          {reservoirInfo.available ? (
+            <Tool icon="Archive" label={t("sidebar.bulkCleanup")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "cleanup" })} onTip={setTopTip} />
+          ) : null}
+          <Tool icon="SlidersHorizontal" label={t("sidebar.rulesOverview")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "rules" })} onTip={setTopTip} />
+          {ruleCount(rules) ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, alignSelf: "center", marginRight: 4 }}>{ruleCount(rules)}</Text> : null}
+          <View style={{ flex: 1 }} />
+          <Tool icon="Settings" label={t("sidebar.openSettings")} color={theme.colors.foregroundMuted} onPress={() => client.openSettings("appearance")} onTip={setTopTip} />
+          {topTip ? <TipBubble text={topTip} colors={theme.colors} below /> : null}
+        </View>
+        <View
+          style={{
+            flexDirection: "row",
+            marginHorizontal: 8,
+            marginTop: 2,
+            padding: 2,
+            borderRadius: 7,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface2,
+          }}
+        >
+          {(["focus", "all"] as const).map((m) => {
+            const activeTab = tabMode === m;
+            return (
+              <Pressable
+                key={m}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeTab }}
+                onPress={() => switchViewMode(m)}
+                style={{
+                  flex: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingVertical: compact ? 6 : 4,
+                  borderRadius: 5,
+                  backgroundColor: activeTab ? theme.colors.surface0 : undefined,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: activeTab ? "600" : "400", color: activeTab ? theme.colors.foreground : theme.colors.foregroundMuted }}>
+                  {m === "focus" ? t("sidebar.modeFocus") : t("sidebar.modeAll")}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
-      <View
-        style={{
-          flexDirection: "row",
-          marginHorizontal: 8,
-          marginTop: 4,
-          marginBottom: 4,
-          padding: 2,
-          borderRadius: 7,
-          borderWidth: 1,
-          borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surface2,
-        }}
-      >
-        {(["focus", "all"] as const).map((m) => {
-          const activeTab = viewMode === m;
-          return (
-            <Pressable
-              key={m}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activeTab }}
-              onPress={() => saveDevice(() => ({ viewMode: m }))}
-              style={{
-                flex: 1,
-                alignItems: "center",
-                justifyContent: "center",
-                paddingVertical: compact ? 6 : 4,
-                borderRadius: 5,
-                backgroundColor: activeTab ? theme.colors.surface0 : undefined,
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: activeTab ? "600" : "400", color: activeTab ? theme.colors.foreground : theme.colors.foregroundMuted }}>
-                {m === "focus" ? t("sidebar.modeFocus") : t("sidebar.modeAll")}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <ScrollView style={{ flex: 1 }} ref={scrollRef} onScroll={hoverStore.clear} scrollEventThrottle={50}>
+      <View ref={bindContext}>
       {complete ? null : <Text style={note}>{t("sidebar.loadingMore")}</Text>}
       {settings.status === "ready" && settings.values.showTimings && timings ? (
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10, paddingHorizontal: 12 }}>{timings}</Text>
@@ -722,7 +748,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
           {focusLayout.olderTotal > 0 ? (
             <Pressable
               accessibilityRole="button"
-              onPress={() => saveDevice(() => ({ viewMode: "all" }))}
+              onPress={() => switchViewMode("all")}
               style={{ paddingHorizontal: PAD, paddingVertical: 8 }}
             >
               <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
@@ -1010,7 +1036,8 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
           })()
         : null}
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
     </RowRefs.Provider>
     </TouchContext.Provider>
     </HoverContext.Provider>
