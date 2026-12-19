@@ -94,7 +94,17 @@ export function decodeCache(text: string, hostId: string): SessionData | null {
   }
 }
 
-export type AgentUpdateLike = { kind: "upsert"; agent: { id: string; title?: string | null } } | { kind: "remove"; agentId: string } | { kind: string };
+export interface LiveAgentPatch {
+  id: string;
+  title?: string | null;
+  status?: string | null;
+  archivedAt?: string | null;
+  lastActivityAt?: string | null;
+  lastUserMessageAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export type AgentUpdateLike = { kind: "upsert"; agent: LiveAgentPatch } | { kind: "remove"; agentId: string } | { kind: string };
 
 /** Whether a live update changes what the list shows: a title that differs from ours, or a session we do not have yet. Status ticks do not count. */
 export function updateChangesList(known: ReadonlyMap<string, string>, update: AgentUpdateLike): boolean {
@@ -111,20 +121,47 @@ export type TitleUpdateResult =
   | { changed: false; data: SessionData | null; needsRefresh: boolean };
 
 /**
- * Applies a live agent title update directly to the cached list when the session is already present,
- * avoiding a full reload delay; requests a refresh when an unseen session appears.
+ * Applies a live agent update (title, activity timestamps, archive state, or status) directly to the
+ * cached list when the session is already present, avoiding a full reload delay; requests a refresh
+ * when an unseen session appears.
  */
 export function applyAgentTitleUpdate(data: SessionData | null, update: AgentUpdateLike): TitleUpdateResult {
   if (update.kind !== "upsert") return { changed: false, data, needsRefresh: false };
-  const agent = (update as { agent?: { id: string; title?: string | null } }).agent;
+  const agent = (update as { agent?: LiveAgentPatch }).agent;
   if (!agent) return { changed: false, data, needsRefresh: false };
   if (!data) return { changed: false, data: null, needsRefresh: true };
   const index = data.agents.findIndex((a) => a.id === agent.id);
   if (index < 0) return { changed: false, data, needsRefresh: true };
   const existing = data.agents[index];
-  if ((existing.title ?? "") === (agent.title ?? "")) return { changed: false, data, needsRefresh: false };
+  const next: AgentLike = { ...existing };
+  let changed = false;
+  if ("title" in agent && (existing.title ?? "") !== (agent.title ?? "")) {
+    next.title = agent.title ?? null;
+    changed = true;
+  }
+  if ("lastUserMessageAt" in agent && (existing.lastUserMessageAt ?? "") !== (agent.lastUserMessageAt ?? "")) {
+    next.lastUserMessageAt = agent.lastUserMessageAt ?? null;
+    changed = true;
+  }
+  if ("lastActivityAt" in agent && (existing.lastActivityAt ?? "") !== (agent.lastActivityAt ?? "")) {
+    next.lastActivityAt = agent.lastActivityAt ?? null;
+    changed = true;
+  }
+  if ("updatedAt" in agent && (existing.updatedAt ?? "") !== (agent.updatedAt ?? "")) {
+    next.updatedAt = agent.updatedAt ?? null;
+    changed = true;
+  }
+  if ("archivedAt" in agent && (existing.archivedAt ?? "") !== (agent.archivedAt ?? "")) {
+    next.archivedAt = agent.archivedAt ?? null;
+    changed = true;
+  }
+  if ("status" in agent && (existing.status ?? "") !== (agent.status ?? "")) {
+    next.status = agent.status ?? null;
+    changed = true;
+  }
+  if (!changed) return { changed: false, data, needsRefresh: false };
   const agents = data.agents.slice();
-  agents[index] = { ...existing, title: agent.title ?? null };
+  agents[index] = next;
   return { changed: true, data: { ...data, agents }, needsRefresh: false };
 }
 

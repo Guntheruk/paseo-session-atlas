@@ -5,6 +5,7 @@ import { registerCodexProjects } from "./server/codex-projects.ts";
 import { registerWorkspacePolicy } from "./server/workspace-policy.ts";
 import { registerOrganization } from "./server/organization.ts";
 import { registerCodexImport } from "./server/codex-import.ts";
+import { registerReservoir } from "./server/reservoir.ts";
 import { registerTitleSync } from "./server/title-sync.ts";
 
 export default function contribute(server: PluginServerContext) {
@@ -15,12 +16,14 @@ export default function contribute(server: PluginServerContext) {
   const titleSync = registerTitleSync(server, renamers);
   const stopPolicy = registerWorkspacePolicy(server, { onPaseo: (paseo) => titleSync.ensure(paseo) });
   const stopImport = registerCodexImport(server, () => guard.codexCommand());
+  const stopReservoir = registerReservoir(server);
   const stopRename = registerAgentRename(server, () => guard.codexCommand(), {
     renamers,
     onBeforePaseoRename: (id, title) => titleSync.markSynced(id, title),
   });
   return () => {
     stopRename();
+    stopReservoir();
     stopPolicy();
     titleSync.stop();
     guard.stop();

@@ -94,6 +94,19 @@ describe("applyAgentTitleUpdate", () => {
     assert.deepEqual(applyAgentTitleUpdate(before, { kind: "remove", agentId: "a" }), { changed: false, data: before, needsRefresh: false });
     assert.deepEqual(applyAgentTitleUpdate(before, { kind: "other" }), { changed: false, data: before, needsRefresh: false });
   });
+
+  test("patches live activity timestamps and unarchive state immediately so reactivated sessions move into Recent Active", () => {
+    const before = data();
+    const res = applyAgentTitleUpdate(before, {
+      kind: "upsert",
+      agent: { id: "a", title: "甲", lastUserMessageAt: "2026-12-19T16:00:00Z", archivedAt: null, status: "running" },
+    });
+    assert.equal(res.changed, true);
+    assert.equal(res.needsRefresh, false);
+    assert.equal(res.data?.agents[0].lastUserMessageAt, "2026-12-19T16:00:00Z");
+    assert.equal(res.data?.agents[0].archivedAt, null);
+    assert.equal(res.data?.agents[0].status, "running");
+  });
 });
 
 describe("resolveLiveTitle", () => {

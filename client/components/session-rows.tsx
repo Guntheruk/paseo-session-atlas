@@ -116,7 +116,7 @@ export function Zone({
   );
 }
 
-export type Mode = "normal" | "pinned" | "hidden";
+export type Mode = "normal" | "pinned" | "recent" | "hidden";
 
 export interface GroupProps {
   group: Group | HiddenGroup;
@@ -157,12 +157,13 @@ export function GroupView(props: GroupProps) {
   const { colors } = view.theme;
   const row = useRowHover(`g:${mode}:${group.title}`, props.compact);
   const groupTitle = displayGroup(group.title, t);
-  const { items, hidden } = mode === "pinned" ? { items: group.items, hidden: 0 } : visibleItems(group, expanded);
+  const flatZone = mode === "pinned" || mode === "recent";
+  const { items, hidden } = flatZone ? { items: group.items, hidden: 0 } : visibleItems(group, expanded);
   const projectHidden = "projectHidden" in group && group.projectHidden;
   const muted = colors.foregroundMuted;
-  const showHeader = mode !== "pinned";
+  const showHeader = !flatZone;
   const project = props.styles.project;
-  const layered = props.byWorkspace && mode !== "pinned";
+  const layered = props.byWorkspace && !flatZone;
   const manualSessions = props.manualSessions && !layered;
   const sessionReorder = useReorder((id, to) => props.onReorderSession(id, to));
   const sessionIds = items.map((x) => x.id);
@@ -491,7 +492,7 @@ function SessionRowInner({
             {title}
           </Text>
           <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: muted, fontSize: 11 }}>
-            {[formatTime(session.lastActivityAt, now), mode === "pinned" ? displayGroup(session.group, t) : ""].filter(Boolean).join(" · ")}
+            {[formatTime(session.lastActivityAt, now), mode === "pinned" || mode === "recent" ? displayGroup(session.group, t) : ""].filter(Boolean).join(" · ")}
           </Text>
         </View>
       ) : (
@@ -506,7 +507,7 @@ function SessionRowInner({
           }}
         />
       )}
-      {mode === "pinned" && !compact ? (
+      {(mode === "pinned" || mode === "recent") && !compact ? (
         <Text numberOfLines={1} style={{ color: muted, fontSize: 11, marginLeft: 6, maxWidth: 72 }}>
           {displayGroup(session.group, t)}
         </Text>

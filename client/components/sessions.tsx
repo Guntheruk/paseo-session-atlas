@@ -40,9 +40,10 @@ import { planMerge, planRename } from "../model/actions.ts";
 import { DEFAULT_KEY, findNewSessionTabId, isMarkedDefault, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../model/default-workspace.ts";
 import { ProjectMenu, RulesMenu, SessionMenu } from "./menus.tsx";
 import { ImportMenu } from "./import-menu.tsx";
-import { SearchMenu } from "./search-menu.tsx";
+import { SearchMenu, type SearchScope } from "./search-menu.tsx";
 import { revealPlan } from "../model/reveal.ts";
 import { codexImport, codexLog, codexRepair, codexRepairs, codexThreads, codexUndo } from "../../shared/codex-import.ts";
+import { reservoirSearch, reservoirSettings, reservoirStatus, type ColdSessionSummary, type ReservoirMode } from "../../shared/reservoir.ts";
 import { agentRename, titleError } from "../../shared/agent-rename.ts";
 import { scratchEnsure } from "../../shared/scratch.ts";
 import { registrySettings } from "../../shared/registry.ts";
@@ -103,6 +104,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
   const hostId = hosts.find((h) => h.status === "online")?.serverId ?? null;
   const settings = useSettings(preferences);
   const orgSettings = useSettings(organizationSettings);
+  const reservoirState = useSettings(reservoirSettings);
   const registryState = useSettings(registrySettings);
   const rules = useMemo<Rules>(() => (registryState.status === "ready" ? registryState.values : EMPTY_RULES), [registryState]);
   const cacheState = useSettings(sessionCacheSettings);
@@ -248,8 +250,43 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     unbindContext.current = node ? bindSessionContextMenu(node, (id) => setMenu({ kind: "session", id })) : undefined;
   }, []);
 
-  type Menu = { kind: "project"; name: string } | { kind: "session"; id: string } | { kind: "rules" } | { kind: "import" } | { kind: "search" };
+  type Menu = { kind: "project"; name: string } | { kind: "session"; id: string } | { kind: "rules" } | { kind: "import" } | { kind: "search"; scope?: SearchScope };
   const [menu, setMenu] = useState<Menu | null>(null);
+  const [reservoirInfo, setReservoirInfo] = useState<{ mode: ReservoirMode; available: boolean; totalSessions?: number }>({ mode: "off", available: false });
+  const reservoirMode = reservoirState.status === "ready" ? reservoirState.values.mode : "off";
+  const reservoirUrl = reservoirState.status === "ready" ? reservoirState.values.agentsviewUrl : "";
+  useEffect(() => {
+    if (reservoirMode === "off") {
+      setReservoirInfo({ mode: "off", available: false });
+      return;
+    }
+    let cancelled = false;
+    void client
+      .rpc(reservoirStatus, {})
+      .then((res) => {
+        if (!cancelled) setReservoirInfo({ mode: res.mode, available: res.available, totalSessions: res.totalSessions });
+      })
+      .catch(() => {
+        if (!cancelled) setReservoirInfo({ mode: reservoirMode, available: false });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, reservoirMode, reservoirUrl]);
+  const searchCold = useCallback(
+    async (query: string): Promise<ColdSessionSummary[]> => {
+      const res = await client.rpc(reservoirSearch, { query, limit: 20 });
+      return res.items;
+    },
+    [client],
+  );
+  const openColdSession = useCallback(
+    (item: ColdSessionSummary) => {
+      setMenu(null);
+      client.openScreen({ screenId: "cold-viewer", params: { sessionId: item.id } });
+    },
+    [client],
+  );
   const [reveal, setReveal] = useState<string | null>(null);
   /** Scrolls to a session once its row is drawn: a folded zone or project draws nothing until it opens, so this keeps trying for a moment. */
   useEffect(() => {
@@ -385,7 +422,11 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     setMessage(null);
     return (await commitRules(() => plan.rules, plan.org)) ? null : "保存失败，请再试一次";
   };
-  const now = Date.now();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
   const styles = useMemo(
     () => resolveStyles(settings.status === "ready" ? settings.values : DEFAULT_APPEARANCE, theme.colors),
     [settings, theme.colors],
@@ -613,7 +654,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
             <GroupView
               {...common}
               group={focusLayout.recent}
-              mode="pinned"
+              mode="recent"
               collapsed={false}
               expanded
               manualProjects={false}
@@ -748,6 +789,37 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
         ) : null}
         </View>
       </Zone>
+      {reservoirMode !== "off" ? (
+        <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingHorizontal: 8, paddingBottom: 8 }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => (reservoirInfo.available ? setMenu({ kind: "search", scope: "cold" }) : client.openSettings("reservoir"))}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingHorizontal: 10,
+              paddingVertical: compact ? 9 : 7,
+              borderRadius: 7,
+              borderWidth: 1,
+              borderColor: reservoirInfo.available ? theme.colors.accent : theme.colors.border,
+              backgroundColor: theme.colors.surface2,
+            }}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+              <Icon name="Database" size={14} color={reservoirInfo.available ? theme.colors.accent : theme.colors.foregroundMuted} />
+              <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "500", color: reservoirInfo.available ? theme.colors.foreground : theme.colors.foregroundMuted }}>
+                {!reservoirInfo.available
+                  ? t("sidebar.reservoirFooterOffline")
+                  : reservoirInfo.mode === "agentsview"
+                    ? t("sidebar.reservoirFooterAgentsView", { count: reservoirInfo.totalSessions ?? 0 })
+                    : t("sidebar.reservoirFooterNative", { count: reservoirInfo.totalSessions ?? 0 })}
+              </Text>
+            </View>
+            <Icon name="ChevronRight" size={14} color={theme.colors.foregroundMuted} />
+          </Pressable>
+        </View>
+      ) : null}
       {settings.saveError ? <Text style={note}>{settings.saveError}</Text> : null}
       {menu?.kind === "project" && values ? (
         <ProjectMenu
@@ -793,7 +865,11 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
           activeId={activeId}
           pinned={new Set((layout.pinned?.items ?? []).map((x) => x.id))}
           hidden={new Set(layout.hidden.flatMap((g) => g.items.map((x) => x.id)))}
+          reservoirAvailable={reservoirInfo.available}
+          initialScope={menu.scope}
+          searchCold={searchCold}
           onPick={pickResult}
+          onPickCold={openColdSession}
           onClose={() => setMenu(null)}
         />
       ) : null}

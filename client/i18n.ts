@@ -60,7 +60,7 @@ function createNativeMessages() {
 const nativeMessages: NativeMessages | null = createNativeMessages();
 
 /** Returns a reactive PluginMessage when Paseo i18n is available, else a plain localized string. */
-export function label(key: "nav.sidebar" | "nav.appearance" | "nav.workspace" | "nav.guard"): PluginText {
+export function label(key: "nav.sidebar" | "nav.appearance" | "nav.workspace" | "nav.guard" | "nav.reservoir" | "nav.coldViewer"): PluginText {
   if (nativeMessages) return nativeMessages.message(key);
   return fallbackTranslate(key);
 }
