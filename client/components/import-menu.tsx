@@ -5,7 +5,7 @@ import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { FixedBody, FixedModal } from "./fixed-body.tsx";
 import type { CodexThread, LogBatch, RepairItem } from "../../shared/codex-import.ts";
 import { addMap, importPathsSettings, mapError, removeMap, type PathMap } from "../../shared/import-paths.ts";
-import { batchNames, batchTitle, DEFAULT_FILTER, defaultRepairSelection, formatWhen, groupThreads, importable, missingCount, missingDirs, pruneSelection, remaining, repairRequests, repairSummary, summaryText, toggle, toggleAll, undoSummary, visibleThreads, type ImportResult, type UndoResultLike } from "../model/import-model.ts";
+import { batchNames, batchTitle, DEFAULT_FILTER, defaultRepairSelection, formatWhen, groupThreads, hiddenImportedMatchCount, importable, missingCount, missingDirs, pruneSelection, remaining, repairRequests, repairSummary, summaryText, toggle, toggleAll, undoSummary, visibleThreads, type ImportResult, type UndoResultLike } from "../model/import-model.ts";
 import { Divider, MenuRow, MenuSection } from "./menus.tsx";
 import { HOVER_ALPHA, tint } from "../model/tint.ts";
 import { useT } from "../i18n.ts";
@@ -368,6 +368,7 @@ export function ImportMenu(props: ImportMenuProps) {
   }, []);
 
   const shown = useMemo(() => visibleThreads(threads ?? [], filter), [threads, filter]);
+  const hiddenImported = useMemo(() => hiddenImportedMatchCount(threads ?? [], filter), [threads, filter]);
   const groups = useMemo(() => groupThreads(shown), [shown]);
   const ready = shown.filter(importable);
   const chosen = ready.filter((t) => selected.has(t.id));
@@ -488,6 +489,14 @@ export function ImportMenu(props: ImportMenuProps) {
         <Divider theme={theme} />
         {error ? <Text style={{ ...hint, color: theme.colors.statusDanger }}>{error}</Text> : null}
         {threads === null && !error ? <Text style={hint}>{t("importMenu.loadingCodex")}</Text> : null}
+        {hiddenImported > 0 ? (
+          <MenuRow
+            label={t("importMenu.hiddenImportedMatches", { count: hiddenImported })}
+            icon="Eye"
+            theme={theme}
+            onPress={() => setFilter((f) => ({ ...f, onlyNew: false }))}
+          />
+        ) : null}
         {threads && !error && !groups.length ? <Text style={hint}>{filter.onlyNew ? t("importMenu.emptyNew") : t("importMenu.emptyAll")}</Text> : null}
         {groups.map((group) => (
           <MenuSection key={group.project} title={t("importMenu.groupTitle", { project: group.project, count: group.threads.length })} theme={theme}>

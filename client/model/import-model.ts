@@ -14,6 +14,10 @@ export function importable(t: CodexThread): boolean {
   return !t.agentId && t.cwdExists;
 }
 
+function matchesQuery(t: CodexThread, q: string): boolean {
+  return !q || `${t.name}\n${t.project}\n${t.group}\n${t.cwd}\n${t.id}`.toLowerCase().includes(q);
+}
+
 /** The user's own conversations that match the filter. Guardian reviews and sub-agents are never offered. */
 export function visibleThreads(threads: readonly CodexThread[], filter: ImportFilter): CodexThread[] {
   const q = filter.query.trim().toLowerCase();
@@ -21,9 +25,26 @@ export function visibleThreads(threads: readonly CodexThread[], filter: ImportFi
     if (!USER_KINDS.includes(t.kind)) return false;
     if (t.archived && !filter.includeArchived) return false;
     if (filter.onlyNew && t.agentId) return false;
-    if (q && !`${t.name}\n${t.project}\n${t.group}\n${t.cwd}`.toLowerCase().includes(q)) return false;
+    if (!matchesQuery(t, q)) return false;
     return true;
   });
+}
+
+/**
+ * When "onlyNew" is enabled alongside a search query, counts already-imported user threads that
+ * match the query so the UI can explain why a thread the user searched for is hidden.
+ */
+export function hiddenImportedMatchCount(threads: readonly CodexThread[], filter: ImportFilter): number {
+  const q = filter.query.trim().toLowerCase();
+  if (!filter.onlyNew || !q) return 0;
+  let count = 0;
+  for (const t of threads) {
+    if (!USER_KINDS.includes(t.kind)) continue;
+    if (t.archived && !filter.includeArchived) continue;
+    if (!t.agentId) continue;
+    if (matchesQuery(t, q)) count += 1;
+  }
+  return count;
 }
 
 export interface ThreadGroup {

@@ -17,6 +17,10 @@ export const settingsSchema = z.object({
   showWorkspaces: z.boolean().default(false),
   /** A line at the top of the list saying how long each loading step took. */
   showTimings: z.boolean().default(false),
+  /** Sidebar view mode: "focus" shows pinned + recent active sessions; "all" shows the full project tree. */
+  viewMode: z.enum(["focus", "all"]).default("all"),
+  /** Rolling activity window (in days) for auto-folding older sessions in Focus view. */
+  focusDays: z.number().default(7),
   /** The agent last chosen when starting a session from a project row. */
   lastProvider: z.string().default(""),
 

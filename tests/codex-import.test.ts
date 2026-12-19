@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { applyMap } from "../shared/import-paths.ts";
+import { DEFAULT_FILTER, hiddenImportedMatchCount, visibleThreads } from "../client/model/import-model.ts";
 import { agentIdFrom, importArgs, importThreads, readThreads, repairItems, repairThreads, stateDatabase, type Db, type Env, type Run } from "../server/codex-import.ts";
 import { repairNeeds, type AgentInfo, displayName, findProject, groupName, labelsFor, NO_PROJECT, parseState, projectAddedMs, projectName, threadKind, type CodexThread } from "../shared/codex-import.ts";
 
@@ -299,5 +300,54 @@ describe("path mappings", () => {
   });
   test("applyMap is exposed for the server too", () => {
     assert.equal(applyMap("/old/a", [{ from: "/old", to: "/n" }]), "/n/a");
+  });
+});
+
+describe("import search UUID matching and already-imported hints", () => {
+  const sample: CodexThread[] = [
+    {
+      id: "01a23283-4b6a-7490-9219-013c15491835",
+      name: "分析 Volcano 治理与 Maintainer 计划",
+      cwd: "/docs/career",
+      mappedCwd: "/docs/career",
+      project: "个人职业发展",
+      group: "个人职业发展",
+      projectAdded: 0,
+      recencyMs: 2000,
+      branch: "",
+      archived: false,
+      kind: "user",
+      cwdExists: true,
+      agentId: "agent-already-imported",
+    },
+    {
+      id: "01a99999-1111-2222-3333-444455556666",
+      name: "未导入会话",
+      cwd: "/docs/work",
+      mappedCwd: "/docs/work",
+      project: "工作",
+      group: "工作",
+      projectAdded: 0,
+      recencyMs: 1000,
+      branch: "",
+      archived: false,
+      kind: "user",
+      cwdExists: true,
+      agentId: null,
+    },
+  ];
+
+  test("visibleThreads matches by Codex thread UUID", () => {
+    const found = visibleThreads(sample, { ...DEFAULT_FILTER, onlyNew: false, query: "01a23283-4b6a" });
+    assert.deepEqual(
+      found.map((t) => t.id),
+      ["01a23283-4b6a-7490-9219-013c15491835"],
+    );
+  });
+
+  test("hiddenImportedMatchCount reports matches hidden by onlyNew", () => {
+    assert.equal(hiddenImportedMatchCount(sample, { ...DEFAULT_FILTER, onlyNew: true, query: "01a23283" }), 1);
+    assert.equal(hiddenImportedMatchCount(sample, { ...DEFAULT_FILTER, onlyNew: false, query: "01a23283" }), 0);
+    assert.equal(hiddenImportedMatchCount(sample, { ...DEFAULT_FILTER, onlyNew: true, query: "" }), 0);
   });
 });

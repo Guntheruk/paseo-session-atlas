@@ -65,6 +65,7 @@ import {
   type SessionSort,
   type ZoneSorts,
 } from "../model/model.ts";
+import { buildFocusLayout, FOCUS_DAY_OPTIONS, inFocusLayout, type SidebarViewMode } from "../model/focus.ts";
 import { restoreAgent } from "../model/restore.ts";
 import { DropLine, useReorder } from "./drag.tsx";
 import { placeInOrder } from "../model/order.ts";
@@ -428,6 +429,11 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
 
   const current = settings.values;
   const org = orgSettings.values;
+  const viewMode: SidebarViewMode = current.viewMode ?? "all";
+  const focusDays = current.focusDays ?? 7;
+  const focusLayout = buildFocusLayout(layout, { now, windowDays: focusDays, activeId });
+  const visibleGroups = viewMode === "focus" ? focusLayout.groups : layout.groups;
+  const focusDayOptions = FOCUS_DAY_OPTIONS.map((days) => ({ value: String(days), label: t("sidebar.focusDaysOption", { days }) }));
   // True on phones, narrow windows and touch tablets: no hover, no dragging, finger-sized controls.
   const compact = view.layout.compact || view.layout.platform !== "web";
   const zoneClosed = (key: string) => current.zonesCollapsed.includes(key);
@@ -454,13 +460,19 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
   /** Opens a session found by search, and opens whatever hides its row in the list before scrolling to it. */
   const pickResult = (session: Session) => {
     setMenu(null);
+    const needAll = viewMode === "focus" && !inFocusLayout(focusLayout, session.id) && !layout.hidden.some((g) => g.items.some((s) => s.id === session.id));
     const plan = revealPlan(session.id, layout, { zonesCollapsed: current.zonesCollapsed, collapsed: current.collapsed, expanded: current.expanded });
-    if (plan.changed) saveDevice(() => ({ zonesCollapsed: [...plan.next.zonesCollapsed], collapsed: [...plan.next.collapsed], expanded: [...plan.next.expanded] }));
+    if (plan.changed || needAll) {
+      saveDevice(() => ({
+        ...(needAll ? { viewMode: "all" as const } : {}),
+        ...(plan.changed ? { zonesCollapsed: [...plan.next.zonesCollapsed], collapsed: [...plan.next.collapsed], expanded: [...plan.next.expanded] } : {}),
+      }));
+    }
     void open(session);
     if (plan.found) setReveal(session.id);
   };
 
-  const projectTitles = (pinned: boolean) => layout.groups.filter((g) => g.pinned === pinned).map((g) => g.title);
+  const projectTitles = (pinned: boolean) => visibleGroups.filter((g) => g.pinned === pinned).map((g) => g.title);
 
   return (
     <HoverContext.Provider value={hoverStore}>
@@ -489,6 +501,43 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
         <View style={{ flex: 1 }} />
         <Tool icon="Settings" label={t("sidebar.openSettings")} color={theme.colors.foregroundMuted} onPress={() => client.openSettings("appearance")} onTip={setTopTip} />
         {topTip ? <TipBubble text={topTip} colors={theme.colors} below /> : null}
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          marginHorizontal: 8,
+          marginTop: 4,
+          marginBottom: 4,
+          padding: 2,
+          borderRadius: 7,
+          borderWidth: 1,
+          borderColor: theme.colors.border,
+          backgroundColor: theme.colors.surface2,
+        }}
+      >
+        {(["focus", "all"] as const).map((m) => {
+          const activeTab = viewMode === m;
+          return (
+            <Pressable
+              key={m}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab }}
+              onPress={() => saveDevice(() => ({ viewMode: m }))}
+              style={{
+                flex: 1,
+                alignItems: "center",
+                justifyContent: "center",
+                paddingVertical: compact ? 6 : 4,
+                borderRadius: 5,
+                backgroundColor: activeTab ? theme.colors.surface0 : undefined,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: activeTab ? "600" : "400", color: activeTab ? theme.colors.foreground : theme.colors.foregroundMuted }}>
+                {m === "focus" ? t("sidebar.modeFocus") : t("sidebar.modeAll")}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
       {complete ? null : <Text style={note}>{t("sidebar.loadingMore")}</Text>}
       {settings.status === "ready" && settings.values.showTimings && timings ? (
@@ -538,14 +587,57 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
         ) : null}
       </Zone>
 
+      {viewMode === "focus" ? (
+        <Zone
+          view={view}
+          styles={styles}
+          compact={compact}
+          title={`${t("sidebar.recentZone")} · ${t("sidebar.focusDaysOption", { days: focusDays })}`}
+          count={focusLayout.recent?.items.length ?? 0}
+          showCount={complete}
+          summary={summaryKind((focusLayout.recent?.items ?? []).map((x) => x.status))}
+          collapsed={zoneClosed("recent")}
+          onToggle={() => toggleZone("recent")}
+          sorts={[
+            {
+              label: t("sidebar.focusWindow"),
+              options: focusDayOptions,
+              value: String(focusDays),
+              onChange: (value: string) => saveDevice(() => ({ focusDays: Number(value) || 7 })),
+            },
+          ]}
+          empty={t("sidebar.recentEmpty")}
+          isEmpty={!focusLayout.recent}
+        >
+          {focusLayout.recent ? (
+            <GroupView
+              {...common}
+              group={focusLayout.recent}
+              mode="pinned"
+              collapsed={false}
+              expanded
+              manualProjects={false}
+              manualSessions={false}
+              onToggle={() => undefined}
+              onMore={() => undefined}
+              onPinProject={() => undefined}
+              onHideProject={() => undefined}
+              onMoveProject={() => undefined}
+              onMoveSession={() => undefined}
+              onReorderSession={() => undefined}
+            />
+          ) : null}
+        </Zone>
+      ) : null}
+
       <Zone
         view={view}
         styles={styles}
         compact={compact}
         title={t("sidebar.projects")}
-        count={countOf(layout.groups)}
+        count={countOf(visibleGroups)}
         showCount={complete}
-        summary={summaryKind(layout.groups.flatMap((g) => g.items.map((x) => x.status)))}
+        summary={summaryKind(visibleGroups.flatMap((g) => g.items.map((x) => x.status)))}
         collapsed={zoneClosed("projects")}
         onToggle={() => toggleZone("projects")}
         sorts={[
@@ -553,10 +645,10 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
           { label: t("sidebar.sortSession"), options: sessionSorts, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
         ]}
         empty={t("sidebar.projectsEmpty")}
-        isEmpty={layout.groups.length === 0}
+        isEmpty={visibleGroups.length === 0}
       >
         <View>
-        {layout.groups.map((group) => (
+        {visibleGroups.map((group) => (
           <GroupView
             {...common}
             key={group.key}
@@ -585,6 +677,17 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
             }
           />
         ))}
+        {viewMode === "focus" && focusLayout.olderTotal > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => saveDevice(() => ({ viewMode: "all" }))}
+            style={{ paddingHorizontal: PAD, paddingVertical: 6 }}
+          >
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+              {t("sidebar.focusOlderSummary", { count: focusLayout.olderTotal })}
+            </Text>
+          </Pressable>
+        ) : null}
         {projectsReorder.drag?.line != null ? (
           <DropLine y={projectsReorder.drag.line} left={PAD} color={theme.colors.accent} />
         ) : null}
