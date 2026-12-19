@@ -453,18 +453,34 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
   const persistedMode: SidebarViewMode = settings.status === "ready" ? (settings.values.viewMode ?? "all") : "all";
   const [optimisticTabMode, setOptimisticTabMode] = useState<SidebarViewMode | null>(null);
   const [optimisticListMode, setOptimisticListMode] = useState<SidebarViewMode | null>(null);
+  const [mountedFocus, setMountedFocus] = useState(false);
+  const [mountedAll, setMountedAll] = useState(false);
+  const modeSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (modeSaveTimer.current) clearTimeout(modeSaveTimer.current);
+    };
+  }, []);
   useEffect(() => {
     if (optimisticTabMode && persistedMode === optimisticTabMode) setOptimisticTabMode(null);
     if (optimisticListMode && persistedMode === optimisticListMode) setOptimisticListMode(null);
   }, [persistedMode, optimisticTabMode, optimisticListMode]);
   const tabMode: SidebarViewMode = optimisticTabMode ?? persistedMode;
   const viewMode: SidebarViewMode = optimisticListMode ?? persistedMode;
+  const showFocusMounted = mountedFocus || viewMode === "focus";
+  const showAllMounted = mountedAll || viewMode === "all";
   const switchViewMode = useCallback(
     (next: SidebarViewMode) => {
       if (next === tabMode) return;
       setOptimisticTabMode(next);
+      if (next === "focus") setMountedFocus(true);
+      else setMountedAll(true);
       startTransition(() => setOptimisticListMode(next));
-      saveDevice(() => ({ viewMode: next }));
+      if (modeSaveTimer.current) clearTimeout(modeSaveTimer.current);
+      modeSaveTimer.current = setTimeout(() => {
+        modeSaveTimer.current = null;
+        saveDevice(() => ({ viewMode: next }));
+      }, 400);
     },
     [tabMode, saveDevice],
   );
@@ -696,8 +712,8 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
         ) : null}
       </Zone>
 
-      {viewMode === "focus" ? (
-        <>
+      {showFocusMounted ? (
+        <View style={{ display: viewMode === "focus" ? "flex" : "none" }}>
           <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingHorizontal: PAD, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text style={{ fontSize: 11, fontWeight: "600", color: theme.colors.foregroundMuted }}>
               {t("sidebar.recentActivityHeader")}
@@ -771,61 +787,64 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
               </Text>
             </Pressable>
           ) : null}
-        </>
-      ) : (
-        <Zone
-          view={view}
-          styles={styles}
-          compact={compact}
-          title={t("sidebar.projects")}
-          count={countOf(visibleGroups)}
-          showCount={complete}
-          summary={summaryKind(visibleGroups.flatMap((g) => g.items.map((x) => x.status)))}
-          collapsed={zoneClosed("projects")}
-          onToggle={() => toggleZone("projects")}
-          sorts={[
-            { label: t("sidebar.sortProject"), options: projectSorts, value: org.projectSort, onChange: (projectSort) => saveOrg(() => ({ projectSort })) },
-            { label: t("sidebar.sortSession"), options: sessionSorts, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
-          ]}
-          empty={t("sidebar.projectsEmpty")}
-          isEmpty={visibleGroups.length === 0}
-        >
-          <View>
-          {visibleGroups.map((group) => (
-            <GroupView
-              {...common}
-              key={group.key}
-              group={group}
-              mode="normal"
-              projectDrag={{
-                reorder: projectsReorder,
-                ids: projectTitles(group.pinned),
-              }}
-              collapsed={current.collapsed.includes(group.key)}
-              expanded={current.expanded.includes(group.key)}
-              manualProjects={org.projectSort === "manual"}
-              manualSessions={org.projectSessionSort === "manual"}
-              onToggle={() => saveDevice((v) => ({ collapsed: toggled(v.collapsed, group.key) }))}
-              onMore={() => saveDevice((v) => ({ expanded: toggled(v.expanded, group.key) }))}
-              onPinProject={() => saveOrg((v) => pinProject(v, group.title))}
-              onHideProject={() => saveOrg((v) => hideProject(v, group.title))}
-              onMoveProject={(dir) =>
-                saveOrg((v) => ({ projectOrder: moveInOrder(v.projectOrder, projectTitles(group.pinned), group.title, dir) }))
-              }
-              onMoveSession={(id, dir) =>
-                saveOrg((v) => ({ projectSessionOrder: moveInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, dir) }))
-              }
-              onReorderSession={(id, to) =>
-                saveOrg((v) => ({ projectSessionOrder: placeInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, to) }))
-              }
-            />
-          ))}
-          {projectsReorder.drag?.line != null ? (
-            <DropLine y={projectsReorder.drag.line} left={PAD} color={theme.colors.accent} />
-          ) : null}
-          </View>
-        </Zone>
-      )}
+        </View>
+      ) : null}
+      {showAllMounted ? (
+        <View style={{ display: viewMode === "all" ? "flex" : "none" }}>
+          <Zone
+            view={view}
+            styles={styles}
+            compact={compact}
+            title={t("sidebar.projects")}
+            count={countOf(visibleGroups)}
+            showCount={complete}
+            summary={summaryKind(visibleGroups.flatMap((g) => g.items.map((x) => x.status)))}
+            collapsed={zoneClosed("projects")}
+            onToggle={() => toggleZone("projects")}
+            sorts={[
+              { label: t("sidebar.sortProject"), options: projectSorts, value: org.projectSort, onChange: (projectSort) => saveOrg(() => ({ projectSort })) },
+              { label: t("sidebar.sortSession"), options: sessionSorts, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
+            ]}
+            empty={t("sidebar.projectsEmpty")}
+            isEmpty={visibleGroups.length === 0}
+          >
+            <View>
+            {visibleGroups.map((group) => (
+              <GroupView
+                {...common}
+                key={group.key}
+                group={group}
+                mode="normal"
+                projectDrag={{
+                  reorder: projectsReorder,
+                  ids: projectTitles(group.pinned),
+                }}
+                collapsed={current.collapsed.includes(group.key)}
+                expanded={current.expanded.includes(group.key)}
+                manualProjects={org.projectSort === "manual"}
+                manualSessions={org.projectSessionSort === "manual"}
+                onToggle={() => saveDevice((v) => ({ collapsed: toggled(v.collapsed, group.key) }))}
+                onMore={() => saveDevice((v) => ({ expanded: toggled(v.expanded, group.key) }))}
+                onPinProject={() => saveOrg((v) => pinProject(v, group.title))}
+                onHideProject={() => saveOrg((v) => hideProject(v, group.title))}
+                onMoveProject={(dir) =>
+                  saveOrg((v) => ({ projectOrder: moveInOrder(v.projectOrder, projectTitles(group.pinned), group.title, dir) }))
+                }
+                onMoveSession={(id, dir) =>
+                  saveOrg((v) => ({ projectSessionOrder: moveInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, dir) }))
+                }
+                onReorderSession={(id, to) =>
+                  saveOrg((v) => ({ projectSessionOrder: placeInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, to) }))
+                }
+              />
+            ))}
+            {projectsReorder.drag?.line != null ? (
+              <DropLine y={projectsReorder.drag.line} left={PAD} color={theme.colors.accent} />
+            ) : null}
+            </View>
+          </Zone>
+        </View>
+      ) : null}
 
       <Zone
         view={view}
