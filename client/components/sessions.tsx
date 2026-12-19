@@ -645,9 +645,20 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
           { label: t("sidebar.sortSession"), options: sessionSorts, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
         ]}
         empty={t("sidebar.projectsEmpty")}
-        isEmpty={visibleGroups.length === 0}
+        isEmpty={visibleGroups.length === 0 && !(viewMode === "focus" && focusLayout.olderTotal > 0)}
       >
         <View>
+        {viewMode === "focus" && focusLayout.olderTotal > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => saveDevice(() => ({ viewMode: "all" }))}
+            style={{ paddingHorizontal: PAD, paddingTop: 2, paddingBottom: 6 }}
+          >
+            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+              {t("sidebar.focusOlderSummary", { count: focusLayout.olderTotal })}
+            </Text>
+          </Pressable>
+        ) : null}
         {visibleGroups.map((group) => (
           <GroupView
             {...common}
@@ -677,17 +688,6 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
             }
           />
         ))}
-        {viewMode === "focus" && focusLayout.olderTotal > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => saveDevice(() => ({ viewMode: "all" }))}
-            style={{ paddingHorizontal: PAD, paddingVertical: 6 }}
-          >
-            <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-              {t("sidebar.focusOlderSummary", { count: focusLayout.olderTotal })}
-            </Text>
-          </Pressable>
-        ) : null}
         {projectsReorder.drag?.line != null ? (
           <DropLine y={projectsReorder.drag.line} left={PAD} color={theme.colors.accent} />
         ) : null}
