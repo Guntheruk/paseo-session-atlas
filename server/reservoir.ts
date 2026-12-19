@@ -6,6 +6,7 @@ import { importPathsSchema, type PathMap } from "../shared/import-paths.ts";
 import {
   buildHandoffPrompt,
   DEFAULT_AGENTSVIEW_URL,
+  DEFAULT_NATIVE_SOURCES,
   reservoirColdArchive,
   reservoirMessages,
   reservoirPromote,
@@ -14,6 +15,7 @@ import {
   reservoirStatus,
   type ColdMessage,
   type ColdSessionSummary,
+  type NativeSources,
   type ReservoirMode,
 } from "../shared/reservoir.ts";
 import { scratchPath } from "../shared/scratch.ts";
@@ -29,9 +31,13 @@ import {
 } from "./reservoir-agentsview.ts";
 import {
   defaultLocalFs,
+  filterColdSummaries,
+  findClaudeJsonl,
   findCodexRollout,
   localSessionExists,
+  parseClaudeJsonlMessages,
   parseCodexRolloutMessages,
+  scanNativeClaude,
   searchNativeCodex,
   type LocalStoreFs,
 } from "./reservoir-native.ts";
@@ -106,10 +112,16 @@ export function registerReservoir(server: PluginServerContext, deps: ReservoirDe
     }));
   const getKnown = () => (deps.knownAgents ? deps.knownAgents() : knownAllPaseoAgents(getHomes().paseoHome));
 
-  const readConfig = async (): Promise<{ mode: ReservoirMode; agentsviewUrl: string }> => {
+  const readConfig = async (): Promise<{ mode: ReservoirMode; agentsviewUrl: string; nativeSources: NativeSources }> => {
     const state = await settings.read();
-    if (state.status === "ready") return { mode: state.values.mode, agentsviewUrl: state.values.agentsviewUrl || DEFAULT_AGENTSVIEW_URL };
-    return { mode: "off", agentsviewUrl: DEFAULT_AGENTSVIEW_URL };
+    if (state.status === "ready") {
+      return {
+        mode: state.values.mode,
+        agentsviewUrl: state.values.agentsviewUrl || DEFAULT_AGENTSVIEW_URL,
+        nativeSources: state.values.nativeSources ?? DEFAULT_NATIVE_SOURCES,
+      };
+    }
+    return { mode: "off", agentsviewUrl: DEFAULT_AGENTSVIEW_URL, nativeSources: DEFAULT_NATIVE_SOURCES };
   };
 
   const readHostSetting = (id: string): unknown => {
@@ -153,29 +165,46 @@ export function registerReservoir(server: PluginServerContext, deps: ReservoirDe
     };
   };
 
-  const nativeThreads = async () => {
+  const nativeCombined = async (sources: NativeSources): Promise<{ items: ColdSessionSummary[]; error?: string }> => {
     const homes = getHomes();
     const known = getKnown();
-    const codexKnown = new Map<string, string>();
-    for (const [k, v] of known) {
-      if (k.startsWith("codex:")) codexKnown.set(k.slice("codex:".length), v);
+    const maps = await readMaps();
+    const combined: ColdSessionSummary[] = [];
+    const errors: string[] = [];
+
+    if (sources.codex) {
+      const codexKnown = new Map<string, string>();
+      for (const [k, v] of known) if (k.startsWith("codex:")) codexKnown.set(k.slice("codex:".length), v);
+      const res = await readThreads(homes.codexHome, codexKnown, makeCodexEnv(homes.codexHome), dbOpener, maps);
+      if (res.error) errors.push(res.error);
+      else combined.push(...searchNativeCodex(res.threads, { query: "", limit: res.threads.length }).items);
     }
-    return readThreads(homes.codexHome, codexKnown, makeCodexEnv(homes.codexHome), dbOpener, await readMaps());
+
+    if (sources.claude) {
+      const claudeKnown = new Map<string, string>();
+      for (const [k, v] of known) if (k.startsWith("claude:")) claudeKnown.set(k.slice("claude:".length), v);
+      combined.push(...scanNativeClaude(homes.claudeHome, claudeKnown, maps, fs));
+    }
+
+    combined.sort((a, b) => b.endedAt - a.endedAt);
+    if (!sources.codex && !sources.claude) return { items: [], error: "请至少勾选一个本机原生会话来源" };
+    if (combined.length === 0 && errors.length > 0) return { items: [], error: errors[0] };
+    return { items: combined };
   };
 
-  server.handle(reservoirStatus, async ({ modeOverride, urlOverride }) => {
+  server.handle(reservoirStatus, async ({ modeOverride, urlOverride, nativeSourcesOverride }) => {
     const cfg = await readConfig();
     const mode = modeOverride ?? cfg.mode;
     const url = urlOverride ?? cfg.agentsviewUrl;
+    const sources = nativeSourcesOverride ?? cfg.nativeSources;
     if (mode === "off") return { mode, available: false };
     if (mode === "agentsview") {
       const probe = await probeAgentsView(url, deps.fetch);
       return { mode, ...probe };
     }
-    const { threads, error } = await nativeThreads();
+    const { items, error } = await nativeCombined(sources);
     if (error) return { mode, available: false, reason: error };
-    const { total } = searchNativeCodex(threads, { query: "", limit: 1 });
-    return { mode, available: true, totalSessions: total };
+    return { mode, available: true, totalSessions: items.length };
   });
 
   server.handle(reservoirSearch, async ({ query, limit, project }) => {
@@ -185,9 +214,9 @@ export function registerReservoir(server: PluginServerContext, deps: ReservoirDe
       const res = await searchAgentsView(cfg.agentsviewUrl, { query, limit, project }, await makeAvContext());
       return { mode: cfg.mode, ...res };
     }
-    const { threads, error } = await nativeThreads();
+    const { items: all, error } = await nativeCombined(cfg.nativeSources);
     if (error) return { mode: cfg.mode, available: false, items: [], error };
-    const { items, total } = searchNativeCodex(threads, { query, limit, project });
+    const { items, total } = filterColdSummaries(all, { query, limit, project });
     return { mode: cfg.mode, available: true, items, total };
   });
 
@@ -199,32 +228,23 @@ export function registerReservoir(server: PluginServerContext, deps: ReservoirDe
     if (cfg.mode === "agentsview") {
       return getAgentsViewMessages(cfg.agentsviewUrl, { sessionId, limit, offset }, await makeAvContext());
     }
-    const nativeId = sessionId.startsWith("codex:") ? sessionId.slice("codex:".length) : sessionId;
-    const { threads, error } = await nativeThreads();
+    const { items: all, error } = await nativeCombined(cfg.nativeSources);
     if (error) return { session: null, messages: [] as ColdMessage[], total: 0, hasMore: false, canNativePromote: false, error };
-    const found = threads.find((t) => t.id === nativeId);
+    const found = all.find((s) => s.id === sessionId || s.nativeId === sessionId);
     if (!found) return { session: null, messages: [] as ColdMessage[], total: 0, hasMore: false, canNativePromote: false, error: "找不到该本地会话" };
     const homes = getHomes();
-    const rollout = findCodexRollout(homes.codexHome, nativeId, fs);
-    const allMessages = rollout ? parseCodexRolloutMessages(fs.readText(rollout)) : [];
+    let allMessages: ColdMessage[] = [];
+    if (found.agent === "claude") {
+      const file = findClaudeJsonl(homes.claudeHome, found.nativeId, fs);
+      allMessages = file ? parseClaudeJsonlMessages(fs.readText(file)) : [];
+    } else {
+      const rollout = findCodexRollout(homes.codexHome, found.nativeId, fs);
+      allMessages = rollout ? parseCodexRolloutMessages(fs.readText(rollout)) : [];
+    }
     const total = allMessages.length;
     const end = Math.max(0, total - offset);
     const start = Math.max(0, end - limit);
-    const summary: ColdSessionSummary = {
-      id: `codex:${found.id}`,
-      nativeId: found.id,
-      title: found.name,
-      agent: "codex",
-      project: found.group || found.project,
-      cwd: found.cwd,
-      mappedCwd: found.mappedCwd,
-      machine: "local",
-      localSource: true,
-      startedAt: 0,
-      endedAt: found.recencyMs,
-      messageCount: total,
-      paseoAgentId: found.agentId,
-    };
+    const summary: ColdSessionSummary = { ...found, messageCount: total };
     const promo = evaluateNativePromote(summary, {
       isDir: (p) => fs.isDir(p),
       localSessionExists: (a, id) => localSessionExists(a, id, homes, fs),

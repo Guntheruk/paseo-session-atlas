@@ -7,9 +7,20 @@ export type ReservoirMode = z.infer<typeof reservoirMode>;
 export const DEFAULT_AGENTSVIEW_URL = "http://127.0.0.1:8080";
 export const NATIVE_IMPORTABLE_PROVIDERS: readonly string[] = ["codex", "claude", "opencode", "copilot"];
 
+export const nativeSourcesSchema = z.object({
+  codex: z.boolean().default(true),
+  claude: z.boolean().default(true),
+  opencode: z.boolean().default(false),
+});
+
+export type NativeSources = z.infer<typeof nativeSourcesSchema>;
+
+export const DEFAULT_NATIVE_SOURCES: NativeSources = { codex: true, claude: true, opencode: false };
+
 export const reservoirSchema = z.object({
   mode: reservoirMode.default("off"),
   agentsviewUrl: z.string().default(DEFAULT_AGENTSVIEW_URL),
+  nativeSources: nativeSourcesSchema.default(DEFAULT_NATIVE_SOURCES),
 });
 
 export type ReservoirSettings = z.infer<typeof reservoirSchema>;
@@ -58,6 +69,7 @@ export const reservoirStatus = defineRpc({
   input: z.object({
     modeOverride: reservoirMode.optional(),
     urlOverride: z.string().optional(),
+    nativeSourcesOverride: nativeSourcesSchema.optional(),
   }),
   output: z.object({
     mode: reservoirMode,

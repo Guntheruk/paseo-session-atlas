@@ -16,7 +16,7 @@ import {
   searchAgentsView,
   type FetchLike,
 } from "../server/reservoir-agentsview.ts";
-import { parseCodexRolloutMessages, searchNativeCodex } from "../server/reservoir-native.ts";
+import { filterColdSummaries, parseClaudeJsonlMessages, parseCodexRolloutMessages, scanNativeClaude, searchNativeCodex } from "../server/reservoir-native.ts";
 import type { CodexThread } from "../shared/codex-import.ts";
 
 describe("shared/reservoir helpers", () => {
@@ -204,5 +204,45 @@ describe("native Codex adapter", () => {
     const res = searchNativeCodex(threads, { query: "t-1", limit: 10 });
     assert.equal(res.total, 1);
     assert.equal(res.items[0].id, "codex:t-1");
+  });
+
+  test("scans and parses local Claude Code JSONL sessions read-only", () => {
+    const jsonl = [
+      JSON.stringify({ type: "user", cwd: "/work/demo", timestamp: "2026-12-18T10:00:00Z", message: { role: "user", content: "Review architecture" } }),
+      JSON.stringify({
+        type: "assistant",
+        timestamp: "2026-12-18T10:01:00Z",
+        message: { role: "assistant", content: [{ type: "thinking", thinking: "checking" }, { type: "text", text: "Looks solid" }, { type: "tool_use" }] },
+      }),
+      JSON.stringify({ type: "custom-title", customTitle: "Architecture Review" }),
+    ].join("\n");
+
+    const msgs = parseClaudeJsonlMessages(jsonl);
+    assert.equal(msgs.length, 2);
+    assert.equal(msgs[0].content, "Review architecture");
+    assert.equal(msgs[1].content, "Looks solid");
+    assert.equal(msgs[1].thinking, "checking");
+    assert.equal(msgs[1].hasToolUse, true);
+
+    const files: Record<string, string> = {
+      "/claude/projects/demo/17b2f1f4.jsonl": jsonl,
+      "/claude/projects/demo/agent-sub1.jsonl": jsonl,
+    };
+    const dirs = new Set(["/claude/projects", "/claude/projects/demo"]);
+    const fs = {
+      exists: (p: string) => dirs.has(p) || p in files,
+      isDir: (p: string) => dirs.has(p),
+      list: (d: string) => (d === "/claude/projects" ? ["demo"] : d === "/claude/projects/demo" ? ["17b2f1f4.jsonl", "agent-sub1.jsonl"] : []),
+      readText: (p: string) => files[p] ?? "",
+      mtimeMs: () => 1700000000000,
+    };
+    const scanned = scanNativeClaude("/claude", new Map(), [], fs);
+    assert.equal(scanned.length, 1);
+    assert.equal(scanned[0].id, "claude:17b2f1f4");
+    assert.equal(scanned[0].title, "Architecture Review");
+    assert.equal(scanned[0].project, "demo");
+
+    const filtered = filterColdSummaries(scanned, { query: "Architecture", limit: 10 });
+    assert.equal(filtered.total, 1);
   });
 });

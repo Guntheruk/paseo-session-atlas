@@ -8,11 +8,19 @@ import {
   SettingsRow,
   SettingsSection,
   SettingsSelect,
+  SettingsSwitch,
 } from "@getpaseo/plugin/client/ui";
-import { DEFAULT_AGENTSVIEW_URL, reservoirSettings, reservoirStatus, type ReservoirMode } from "../../shared/reservoir.ts";
+import {
+  DEFAULT_AGENTSVIEW_URL,
+  DEFAULT_NATIVE_SOURCES,
+  reservoirSettings,
+  reservoirStatus,
+  type NativeSources,
+  type ReservoirMode,
+} from "../../shared/reservoir.ts";
 import { useT } from "../i18n.ts";
 
-type Values = { mode: ReservoirMode; agentsviewUrl: string };
+type Values = { mode: ReservoirMode; agentsviewUrl: string; nativeSources: NativeSources };
 
 export function createReservoirSettings(client: PluginClientContext) {
   return function ReservoirSettings({ theme }: PluginSurfaceProps) {
@@ -41,14 +49,24 @@ export function createReservoirSettings(client: PluginClientContext) {
     }
 
     const v = settings.values;
+    const sources: NativeSources = { ...DEFAULT_NATIVE_SOURCES, ...(v.nativeSources ?? {}) };
     const muted = { color: theme.colors.foregroundMuted, fontSize: 12, lineHeight: 18 };
+
+    const updateSource = (patch: Partial<NativeSources>) => {
+      setStatusNote(null);
+      save({ nativeSources: { ...sources, ...patch } });
+    };
 
     const runTest = async () => {
       if (testing) return;
       setTesting(true);
       setStatusNote(null);
       try {
-        const res = await client.rpc(reservoirStatus, { modeOverride: v.mode, urlOverride: v.agentsviewUrl });
+        const res = await client.rpc(reservoirStatus, {
+          modeOverride: v.mode,
+          urlOverride: v.agentsviewUrl,
+          nativeSourcesOverride: sources,
+        });
         if (res.mode === "off") setStatusNote(t("reservoir.statusOff"));
         else if (res.available) setStatusNote(t("reservoir.statusOk", { count: res.totalSessions ?? 0 }));
         else setStatusNote(t("reservoir.statusFail", { reason: res.reason ?? "unknown" }));
@@ -98,6 +116,32 @@ export function createReservoirSettings(client: PluginClientContext) {
             />
           </SettingsCard>
         </SettingsSection>
+
+        {v.mode === "native" ? (
+          <SettingsSection title={t("reservoir.nativeSourcesTitle")}>
+            <SettingsCard>
+              <SettingsSwitch
+                label="Codex"
+                hint={t("reservoir.sourceCodexHint")}
+                value={sources.codex}
+                onValueChange={(codex) => updateSource({ codex })}
+              />
+              <SettingsSwitch
+                label="Claude Code"
+                hint={t("reservoir.sourceClaudeHint")}
+                value={sources.claude}
+                onValueChange={(claude) => updateSource({ claude })}
+              />
+              <SettingsSwitch
+                label="OpenCode"
+                hint={t("reservoir.sourceOpencodeHint")}
+                value={false}
+                onValueChange={() => undefined}
+                disabled
+              />
+            </SettingsCard>
+          </SettingsSection>
+        ) : null}
       </View>
     );
   };

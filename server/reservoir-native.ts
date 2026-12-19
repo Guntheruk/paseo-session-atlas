@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { USER_KINDS, type CodexThread } from "../shared/codex-import.ts";
+import { applyMap, type PathMap } from "../shared/import-paths.ts";
 import { trimMessageContent, type ColdMessage, type ColdSessionSummary } from "../shared/reservoir.ts";
 
 export interface LocalStoreFs {
@@ -8,6 +9,7 @@ export interface LocalStoreFs {
   list(dir: string): string[];
   isDir(path: string): boolean;
   readText(path: string): string;
+  mtimeMs?(path: string): number;
 }
 
 export const defaultLocalFs: LocalStoreFs = {
@@ -27,6 +29,13 @@ export const defaultLocalFs: LocalStoreFs = {
     }
   },
   readText: (p) => readFileSync(p, "utf8"),
+  mtimeMs: (p) => {
+    try {
+      return Math.trunc(statSync(p).mtimeMs);
+    } catch {
+      return 0;
+    }
+  },
 };
 
 /** Recursively finds the first file whose name matches `match` under `root` (bounded depth). */
@@ -118,6 +127,141 @@ export function parseCodexRolloutMessages(jsonl: string): ColdMessage[] {
   return out;
 }
 
+function extractClaudeText(raw: unknown): { text: string; thinking: string; hasToolUse: boolean } {
+  if (typeof raw === "string") return { text: raw.trim(), thinking: "", hasToolUse: false };
+  if (!Array.isArray(raw)) return { text: "", thinking: "", hasToolUse: false };
+  const texts: string[] = [];
+  const thinkings: string[] = [];
+  let hasToolUse = false;
+  for (const block of raw) {
+    if (!block || typeof block !== "object") continue;
+    const b = block as { type?: string; text?: string; thinking?: string };
+    if (b.type === "text" && typeof b.text === "string") texts.push(b.text);
+    else if (b.type === "thinking" && typeof b.thinking === "string") thinkings.push(b.thinking);
+    else if (b.type === "tool_use") hasToolUse = true;
+  }
+  return { text: texts.join("\n").trim(), thinking: thinkings.join("\n").trim(), hasToolUse };
+}
+
+/** Parses user and assistant turns from a Claude Code session JSONL file (strictly read-only). */
+export function parseClaudeJsonlMessages(jsonl: string): ColdMessage[] {
+  const out: ColdMessage[] = [];
+  for (const line of jsonl.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const rec = JSON.parse(line) as {
+        type?: string;
+        timestamp?: string;
+        isMeta?: boolean;
+        message?: { role?: string; content?: unknown };
+      };
+      if (rec.isMeta) continue;
+      if (rec.type !== "user" && rec.type !== "assistant") continue;
+      const role = rec.message?.role === "user" || rec.type === "user" ? "user" : "assistant";
+      const { text, thinking, hasToolUse } = extractClaudeText(rec.message?.content);
+      if (!text && !hasToolUse) continue;
+      const trimmed = trimMessageContent(text || "[tool use]", 4000);
+      const ts = rec.timestamp ? Date.parse(rec.timestamp) : NaN;
+      out.push({
+        ordinal: out.length,
+        role,
+        content: trimmed.content,
+        ...(thinking ? { thinking: thinking.length > 1500 ? `${thinking.slice(0, 1500)}…` : thinking } : {}),
+        ...(hasToolUse ? { hasToolUse: true } : {}),
+        ...(Number.isFinite(ts) ? { timestamp: ts } : {}),
+        ...(trimmed.truncated ? { truncated: true } : {}),
+      });
+    } catch {
+      // skip malformed JSONL line
+    }
+  }
+  return out;
+}
+
+/** Scans local Claude Code JSONL sessions under `~/.claude/projects` (read-only, skips subagent files). */
+export function scanNativeClaude(
+  claudeHome: string,
+  knownClaude: ReadonlyMap<string, string>,
+  maps: readonly PathMap[] = [],
+  fs: LocalStoreFs = defaultLocalFs,
+): ColdSessionSummary[] {
+  const projectsDir = join(claudeHome, "projects");
+  if (!fs.exists(projectsDir)) return [];
+  const out: ColdSessionSummary[] = [];
+  for (const projEntry of fs.list(projectsDir)) {
+    const dir = join(projectsDir, projEntry);
+    if (!fs.isDir(dir)) continue;
+    for (const file of fs.list(dir)) {
+      if (!file.endsWith(".jsonl") || file.startsWith("agent-")) continue;
+      const full = join(dir, file);
+      if (fs.isDir(full)) continue;
+      const sessionId = file.slice(0, -".jsonl".length);
+      let cwd = "";
+      let customTitle = "";
+      let firstUser = "";
+      let startedAt = 0;
+      let endedAt = fs.mtimeMs ? fs.mtimeMs(full) : 0;
+      let messageCount = 0;
+      try {
+        const text = fs.readText(full);
+        for (const line of text.split(/\r?\n/)) {
+          if (!line.trim()) continue;
+          try {
+            const rec = JSON.parse(line) as {
+              type?: string;
+              customTitle?: string;
+              cwd?: string;
+              timestamp?: string;
+              isMeta?: boolean;
+              message?: { content?: unknown };
+            };
+            if (!cwd && typeof rec.cwd === "string" && rec.cwd) cwd = rec.cwd;
+            if (rec.type === "custom-title" && typeof rec.customTitle === "string" && rec.customTitle.trim()) {
+              customTitle = rec.customTitle.trim();
+            }
+            if (!rec.isMeta && (rec.type === "user" || rec.type === "assistant")) {
+              messageCount += 1;
+              const ts = rec.timestamp ? Date.parse(rec.timestamp) : NaN;
+              if (Number.isFinite(ts)) {
+                if (!startedAt || ts < startedAt) startedAt = ts;
+                if (ts > endedAt) endedAt = ts;
+              }
+              if (!firstUser && rec.type === "user") {
+                const { text: t } = extractClaudeText(rec.message?.content);
+                const firstLine = t.split(/\r?\n/)[0]?.trim();
+                if (firstLine) firstUser = firstLine.slice(0, 100);
+              }
+            }
+          } catch {
+            // ignore bad line
+          }
+        }
+      } catch {
+        continue;
+      }
+      if (messageCount === 0 && !customTitle) continue;
+      const mappedCwd = cwd ? applyMap(cwd, maps) : "";
+      const project = mappedCwd ? basename(mappedCwd) : projEntry;
+      out.push({
+        id: `claude:${sessionId}`,
+        nativeId: sessionId,
+        title: customTitle || firstUser || sessionId.slice(0, 12),
+        agent: "claude",
+        project,
+        cwd,
+        mappedCwd,
+        machine: "local",
+        localSource: true,
+        startedAt,
+        endedAt,
+        messageCount,
+        paseoAgentId: knownClaude.get(sessionId) ?? null,
+      });
+    }
+  }
+  return out.sort((a, b) => b.endedAt - a.endedAt);
+}
+
 /** Converts Codex threads into ColdSessionSummary rows for zero-dependency native mode. */
 export function searchNativeCodex(
   threads: readonly CodexThread[],
@@ -146,4 +290,18 @@ export function searchNativeCodex(
     paseoAgentId: t.agentId,
   }));
   return { items, total: matched.length };
+}
+
+/** Filters and paginates a combined native ColdSessionSummary list (Codex + Claude). */
+export function filterColdSummaries(
+  all: readonly ColdSessionSummary[],
+  input: { query: string; limit: number; project?: string },
+): { items: ColdSessionSummary[]; total: number } {
+  const q = input.query.trim().toLowerCase();
+  const matched = all.filter((s) => {
+    if (input.project && s.project !== input.project) return false;
+    if (q && !`${s.title}\n${s.project}\n${s.cwd}\n${s.agent}\n${s.nativeId}\n${s.id}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  return { items: matched.slice(0, input.limit), total: matched.length };
 }

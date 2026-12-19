@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import type { PluginClientContext, PluginScreenProps } from "@getpaseo/plugin/client";
-import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
+import { Icon, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import {
+  buildHandoffPrompt,
   reservoirMessages,
   reservoirPromote,
   type ColdMessage,
@@ -12,7 +13,6 @@ import { formatTime } from "../model/model.ts";
 import { useT } from "../i18n.ts";
 
 const PAGE_SIZE = 25;
-const HANDOFF_PROVIDERS = ["codex", "claude", "opencode"] as const;
 
 function MessageBubble({ msg, provider, theme, now }: { msg: ColdMessage; provider: string; theme: PluginScreenProps["theme"]; now: number }) {
   const { t } = useT();
@@ -74,6 +74,7 @@ function MessageBubble({ msg, provider, theme, now }: { msg: ColdMessage; provid
 export function createColdViewerScreen(client: PluginClientContext) {
   return function ColdViewerScreen({ params, theme, navigation }: PluginScreenProps) {
     const { t } = useT();
+    const toast = useToast();
     const { colors } = theme;
     const sessionId = params.sessionId ?? "";
 
@@ -84,9 +85,6 @@ export function createColdViewerScreen(client: PluginClientContext) {
     const [loading, setLoading] = useState(true);
     const [loadingEarlier, setLoadingEarlier] = useState(false);
     const [promoting, setPromoting] = useState(false);
-    const [handoffOpen, setHandoffOpen] = useState(false);
-    const [handoffProvider, setHandoffProvider] = useState<string>("codex");
-    const [handoffCwd, setHandoffCwd] = useState<string>("");
     const [error, setError] = useState<string | null>(null);
 
     const loadInitial = useCallback(async () => {
@@ -103,7 +101,6 @@ export function createColdViewerScreen(client: PluginClientContext) {
         setMessages(res.messages);
         setHasMore(res.hasMore);
         setCanNativePromote(res.canNativePromote);
-        if (res.session?.mappedCwd) setHandoffCwd(res.session.mappedCwd);
         if (res.error) setError(res.error);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
@@ -130,21 +127,16 @@ export function createColdViewerScreen(client: PluginClientContext) {
       }
     };
 
-    const runPromote = async (strategy: "native" | "handoff") => {
+    const runNativePromote = async () => {
       if (!sessionId || promoting) return;
       setPromoting(true);
       setError(null);
       try {
-        const res = await client.rpc(reservoirPromote, {
-          sessionId,
-          strategy,
-          ...(strategy === "handoff" ? { provider: handoffProvider, ...(handoffCwd.trim() ? { cwd: handoffCwd.trim() } : {}) } : {}),
-        });
+        const res = await client.rpc(reservoirPromote, { sessionId, strategy: "native" });
         if (!res.ok) {
           setError(res.error ?? "Promote failed");
           return;
         }
-        setHandoffOpen(false);
         if (res.agentId) {
           navigation?.openAgent({ agentId: res.agentId });
         }
@@ -155,6 +147,15 @@ export function createColdViewerScreen(client: PluginClientContext) {
       }
     };
 
+    const copyHandoff = () => {
+      if (!session) return;
+      const text = buildHandoffPrompt(session, messages);
+      copyText(text).then(
+        () => toast.show(t("coldViewer.handoffCopied")),
+        (e: unknown) => toast.error(e instanceof Error ? e.message : String(e)),
+      );
+    };
+
     const now = Date.now();
     const canPrimaryNative = Boolean(session?.paseoAgentId) || canNativePromote;
     const primaryLabel = promoting
@@ -163,7 +164,7 @@ export function createColdViewerScreen(client: PluginClientContext) {
         ? t("coldViewer.openExisting")
         : canNativePromote
           ? t("coldViewer.promoteNative")
-          : t("coldViewer.promoteHandoff");
+          : t("coldViewer.copyHandoff");
 
     return (
       <View style={{ flex: 1, backgroundColor: colors.surface0 }}>
@@ -202,7 +203,7 @@ export function createColdViewerScreen(client: PluginClientContext) {
               <Pressable
                 accessibilityRole="button"
                 disabled={promoting}
-                onPress={() => (canPrimaryNative ? void runPromote("native") : setHandoffOpen((v) => !v))}
+                onPress={() => (canPrimaryNative ? void runNativePromote() : copyHandoff())}
                 style={{
                   paddingHorizontal: 12,
                   paddingVertical: 7,
@@ -215,56 +216,6 @@ export function createColdViewerScreen(client: PluginClientContext) {
               </Pressable>
             ) : null}
           </View>
-
-          {handoffOpen && session ? (
-            <View style={{ padding: 10, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface0, gap: 8 }}>
-              <Text style={{ fontSize: 12, fontWeight: "600", color: colors.foreground }}>{t("coldViewer.handoffTitle")}</Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <Text style={{ fontSize: 11, color: colors.foregroundMuted }}>{t("coldViewer.handoffProvider")}</Text>
-                {HANDOFF_PROVIDERS.map((p) => {
-                  const active = handoffProvider === p;
-                  return (
-                    <Pressable
-                      key={p}
-                      accessibilityRole="button"
-                      onPress={() => setHandoffProvider(p)}
-                      style={{
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
-                        borderRadius: 5,
-                        borderWidth: 1,
-                        borderColor: active ? colors.accent : colors.border,
-                        backgroundColor: active ? colors.surface2 : undefined,
-                      }}
-                    >
-                      <Text style={{ fontSize: 11, color: active ? colors.accent : colors.foreground }}>{p}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <TextInput
-                value={handoffCwd}
-                onChangeText={setHandoffCwd}
-                placeholder={t("coldViewer.handoffCwd")}
-                placeholderTextColor={colors.foregroundMuted}
-                style={{ fontSize: 12, color: colors.foreground, borderWidth: 1, borderColor: colors.border, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6 }}
-              />
-              <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8 }}>
-                <Pressable accessibilityRole="button" onPress={() => setHandoffOpen(false)} style={{ paddingHorizontal: 10, paddingVertical: 6 }}>
-                  <Text style={{ fontSize: 12, color: colors.foregroundMuted }}>{t("common.cancel")}</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={promoting}
-                  onPress={() => void runPromote("handoff")}
-                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, backgroundColor: colors.accent, opacity: promoting ? 0.6 : 1 }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: "600", color: colors.accentForeground }}>{t("coldViewer.handoffConfirm")}</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
-
           {error ? <Text style={{ fontSize: 12, color: colors.statusDanger }}>{error}</Text> : null}
         </View>
 

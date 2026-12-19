@@ -657,7 +657,10 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
 
       {viewMode === "focus" ? (
         <>
-          <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingHorizontal: PAD, flexDirection: "row", alignItems: "center", justifyContent: "flex-end" }}>
+          <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingHorizontal: PAD, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={{ fontSize: 11, fontWeight: "600", color: theme.colors.foregroundMuted }}>
+              {t("sidebar.recentActivityHeader")}
+            </Text>
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: focusIncludePinned }}
