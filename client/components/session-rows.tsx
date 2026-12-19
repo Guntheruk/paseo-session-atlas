@@ -1,4 +1,4 @@
-import { useCallback, useContext, useState } from "react";
+import { memo, useCallback, useContext, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useAgent, type AgentRef, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
 import { Icon, ProviderIcon } from "@getpaseo/plugin/client/ui";
@@ -408,7 +408,7 @@ export function SessionRow(props: SessionRowProps) {
   return <SessionRowInner {...props} displayTitle={props.session.title} />;
 }
 
-function SessionRowInner({
+const SessionRowInner = memo(function SessionRowInner({
   session,
   displayTitle,
   mode,
@@ -541,4 +541,18 @@ function SessionRowInner({
       {row.tip ? <TipBubble text={row.tip} colors={colors} /> : null}
     </Pressable>
   );
-}
+}, (prev, next) =>
+  prev.session === next.session &&
+  prev.displayTitle === next.displayTitle &&
+  prev.mode === next.mode &&
+  prev.projectHidden === next.projectHidden &&
+  prev.now === next.now &&
+  prev.compact === next.compact &&
+  prev.busy === next.busy &&
+  prev.selected === next.selected &&
+  prev.liveRef === next.liveRef &&
+  prev.manual === next.manual &&
+  prev.style === next.style &&
+  prev.view.theme === next.view.theme &&
+  prev.reorder.drag === next.reorder.drag,
+);

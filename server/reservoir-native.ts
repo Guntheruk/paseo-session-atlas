@@ -10,6 +10,7 @@ export interface LocalStoreFs {
   isDir(path: string): boolean;
   readText(path: string): string;
   mtimeMs?(path: string): number;
+  size?(path: string): number;
 }
 
 export const defaultLocalFs: LocalStoreFs = {
@@ -32,6 +33,13 @@ export const defaultLocalFs: LocalStoreFs = {
   mtimeMs: (p) => {
     try {
       return Math.trunc(statSync(p).mtimeMs);
+    } catch {
+      return 0;
+    }
+  },
+  size: (p) => {
+    try {
+      return statSync(p).size;
     } catch {
       return 0;
     }
@@ -178,6 +186,22 @@ export function parseClaudeJsonlMessages(jsonl: string): ColdMessage[] {
   return out;
 }
 
+interface CachedClaudeMeta {
+  stamp: string;
+  cwd: string;
+  title: string;
+  startedAt: number;
+  endedAt: number;
+  messageCount: number;
+}
+
+const claudeFileCache = new Map<string, CachedClaudeMeta>();
+
+/** Clears the per-file Claude JSONL metadata cache (used in tests). */
+export function clearNativeClaudeCache() {
+  claudeFileCache.clear();
+}
+
 /** Scans local Claude Code JSONL sessions under `~/.claude/projects` (read-only, skips subagent files). */
 export function scanNativeClaude(
   claudeHome: string,
@@ -196,65 +220,83 @@ export function scanNativeClaude(
       const full = join(dir, file);
       if (fs.isDir(full)) continue;
       const sessionId = file.slice(0, -".jsonl".length);
-      let cwd = "";
-      let customTitle = "";
-      let firstUser = "";
-      let startedAt = 0;
-      let endedAt = fs.mtimeMs ? fs.mtimeMs(full) : 0;
-      let messageCount = 0;
-      try {
-        const text = fs.readText(full);
-        for (const line of text.split(/\r?\n/)) {
-          if (!line.trim()) continue;
-          try {
-            const rec = JSON.parse(line) as {
-              type?: string;
-              customTitle?: string;
-              cwd?: string;
-              timestamp?: string;
-              isMeta?: boolean;
-              message?: { content?: unknown };
-            };
-            if (!cwd && typeof rec.cwd === "string" && rec.cwd) cwd = rec.cwd;
-            if (rec.type === "custom-title" && typeof rec.customTitle === "string" && rec.customTitle.trim()) {
-              customTitle = rec.customTitle.trim();
-            }
-            if (!rec.isMeta && (rec.type === "user" || rec.type === "assistant")) {
-              messageCount += 1;
-              const ts = rec.timestamp ? Date.parse(rec.timestamp) : NaN;
-              if (Number.isFinite(ts)) {
-                if (!startedAt || ts < startedAt) startedAt = ts;
-                if (ts > endedAt) endedAt = ts;
+      const mtime = fs.mtimeMs ? fs.mtimeMs(full) : 0;
+      const size = fs.size ? fs.size(full) : 0;
+      const stamp = `${mtime}:${size}`;
+      const cached = mtime > 0 ? claudeFileCache.get(full) : undefined;
+      let meta: CachedClaudeMeta;
+      if (cached && cached.stamp === stamp) {
+        meta = cached;
+      } else {
+        let cwd = "";
+        let customTitle = "";
+        let firstUser = "";
+        let startedAt = 0;
+        let endedAt = mtime;
+        let messageCount = 0;
+        try {
+          const text = fs.readText(full);
+          for (const line of text.split(/\r?\n/)) {
+            if (!line.trim()) continue;
+            try {
+              const rec = JSON.parse(line) as {
+                type?: string;
+                customTitle?: string;
+                cwd?: string;
+                timestamp?: string;
+                isMeta?: boolean;
+                message?: { content?: unknown };
+              };
+              if (!cwd && typeof rec.cwd === "string" && rec.cwd) cwd = rec.cwd;
+              if (rec.type === "custom-title" && typeof rec.customTitle === "string" && rec.customTitle.trim()) {
+                customTitle = rec.customTitle.trim();
               }
-              if (!firstUser && rec.type === "user") {
-                const { text: t } = extractClaudeText(rec.message?.content);
-                const firstLine = t.split(/\r?\n/)[0]?.trim();
-                if (firstLine) firstUser = firstLine.slice(0, 100);
+              if (!rec.isMeta && (rec.type === "user" || rec.type === "assistant")) {
+                messageCount += 1;
+                const ts = rec.timestamp ? Date.parse(rec.timestamp) : NaN;
+                if (Number.isFinite(ts)) {
+                  if (!startedAt || ts < startedAt) startedAt = ts;
+                  if (ts > endedAt) endedAt = ts;
+                }
+                if (!firstUser && rec.type === "user") {
+                  const { text: t } = extractClaudeText(rec.message?.content);
+                  const firstLine = t.split(/\r?\n/)[0]?.trim();
+                  if (firstLine) firstUser = firstLine.slice(0, 100);
+                }
               }
+            } catch {
+              // ignore bad line
             }
-          } catch {
-            // ignore bad line
           }
+        } catch {
+          continue;
         }
-      } catch {
-        continue;
+        meta = {
+          stamp,
+          cwd,
+          title: customTitle || firstUser || sessionId.slice(0, 12),
+          startedAt,
+          endedAt,
+          messageCount,
+        };
+        if (mtime > 0) claudeFileCache.set(full, meta);
       }
-      if (messageCount === 0 && !customTitle) continue;
-      const mappedCwd = cwd ? applyMap(cwd, maps) : "";
+      if (meta.messageCount === 0 && !meta.title) continue;
+      const mappedCwd = meta.cwd ? applyMap(meta.cwd, maps) : "";
       const project = mappedCwd ? basename(mappedCwd) : projEntry;
       out.push({
         id: `claude:${sessionId}`,
         nativeId: sessionId,
-        title: customTitle || firstUser || sessionId.slice(0, 12),
+        title: meta.title,
         agent: "claude",
         project,
-        cwd,
+        cwd: meta.cwd,
         mappedCwd,
         machine: "local",
         localSource: true,
-        startedAt,
-        endedAt,
-        messageCount,
+        startedAt: meta.startedAt,
+        endedAt: meta.endedAt,
+        messageCount: meta.messageCount,
         paseoAgentId: knownClaude.get(sessionId) ?? null,
       });
     }

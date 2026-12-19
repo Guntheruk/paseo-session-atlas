@@ -124,6 +124,33 @@ function toSummary(raw: RawAvSession, ctx: AvContext, snippet?: string): ColdSes
   };
 }
 
+const LIST_CACHE_TTL_MS = 15_000;
+let listCache: { key: string; at: number; sessions: RawAvSession[] } | null = null;
+
+/** Clears the short-lived AgentsView session list cache (used in tests). */
+export function clearAgentsViewCache() {
+  listCache = null;
+}
+
+async function fetchSessionSnapshot(
+  base: string,
+  project: string | undefined,
+  fetchFn: FetchLike,
+): Promise<RawAvSession[]> {
+  const key = `${base}\u0001${project ?? ""}`;
+  if (listCache && listCache.key === key && Date.now() - listCache.at < LIST_CACHE_TTL_MS) {
+    return listCache.sessions;
+  }
+  const listParams = new URLSearchParams({ limit: "500", include_one_shot: "true" });
+  if (project) listParams.set("project", project);
+  const res = (await fetchJson(`${base}/api/v1/sessions?${listParams}`, 5000, fetchFn).catch(() => ({ sessions: [] }))) as {
+    sessions?: RawAvSession[];
+  };
+  const sessions = res.sessions ?? [];
+  if (sessions.length > 0) listCache = { key, at: Date.now(), sessions };
+  return sessions;
+}
+
 function matchesSummary(s: ColdSessionSummary, qLower: string): boolean {
   return `${s.id}\n${s.nativeId}\n${s.title}\n${s.project}\n${s.cwd}\n${s.agent}`.toLowerCase().includes(qLower);
 }
@@ -147,8 +174,6 @@ export async function searchAgentsView(
     const qLower = q.toLowerCase();
     const searchParams = new URLSearchParams({ q, limit: String(input.limit) });
     if (input.project) searchParams.set("project", input.project);
-    const listParams = new URLSearchParams({ limit: "500", include_one_shot: "true" });
-    if (input.project) listParams.set("project", input.project);
 
     // AgentsView /api/v1/search indexes message bodies (FTS5) but not session_id, display_name,
     // project, or cwd; /api/v1/sessions also hides one-shot sessions unless include_one_shot=true.
@@ -157,9 +182,9 @@ export async function searchAgentsView(
         ? fetchJson(`${base}/api/v1/sessions/${encodeURIComponent(q)}`, 3000, fetchFn).catch(() => null) as Promise<RawAvSession | null>
         : Promise.resolve(null);
 
-    const [ftsRes, listRes, directRes] = await Promise.all([
+    const [ftsRes, listSessions, directRes] = await Promise.all([
       fetchJson(`${base}/api/v1/search?${searchParams}`, 5000, fetchFn).catch(() => ({ results: [] })) as Promise<{ results?: RawAvSearchResult[] }>,
-      fetchJson(`${base}/api/v1/sessions?${listParams}`, 5000, fetchFn).catch(() => ({ sessions: [] })) as Promise<{ sessions?: RawAvSession[] }>,
+      fetchSessionSnapshot(base, input.project, fetchFn),
       directLookup,
     ]);
 
@@ -177,7 +202,7 @@ export async function searchAgentsView(
       items.push(summary);
     }
 
-    for (const raw of listRes.sessions ?? []) {
+    for (const raw of listSessions) {
       const summary = toSummary(raw, ctx, snippets.get(raw.id ?? ""));
       if (!summary.id || seen.has(summary.id)) continue;
       if (!matchesSummary(summary, qLower)) continue;

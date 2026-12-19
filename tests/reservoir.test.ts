@@ -10,13 +10,32 @@ import {
   type ColdSessionSummary,
 } from "../shared/reservoir.ts";
 import {
+  clearAgentsViewCache,
   evaluateNativePromote,
   getAgentsViewMessages,
   probeAgentsView,
   searchAgentsView,
   type FetchLike,
 } from "../server/reservoir-agentsview.ts";
-import { filterColdSummaries, parseClaudeJsonlMessages, parseCodexRolloutMessages, scanNativeClaude, searchNativeCodex } from "../server/reservoir-native.ts";
+import {
+  clearNativeClaudeCache,
+  filterColdSummaries,
+  localSessionExists,
+  parseClaudeJsonlMessages,
+  parseCodexRolloutMessages,
+  scanNativeClaude,
+  searchNativeCodex,
+} from "../server/reservoir-native.ts";
+import { registerReservoir } from "../server/reservoir.ts";
+import {
+  reservoirColdArchive,
+  reservoirMessages,
+  reservoirPromote,
+  reservoirSearch,
+  reservoirStatus,
+  type ReservoirSettings,
+} from "../shared/reservoir.ts";
+import type { PluginServerContext } from "@getpaseo/plugin/server";
 import type { CodexThread } from "../shared/codex-import.ts";
 
 describe("shared/reservoir helpers", () => {
@@ -248,5 +267,202 @@ describe("native Codex adapter", () => {
 
     const filtered = filterColdSummaries(scanned, { query: "Architecture", limit: 10 });
     assert.equal(filtered.total, 1);
+
+    // Second scan with same mtime+size hits the metadata cache without re-reading the file
+    let reads = 0;
+    const countingFs = {
+      ...fs,
+      readText: (p: string) => {
+        reads += 1;
+        return fs.readText(p);
+      },
+    };
+    const cachedScan = scanNativeClaude("/claude", new Map(), [], countingFs);
+    assert.equal(cachedScan.length, 1);
+    assert.equal(reads, 0);
+    clearNativeClaudeCache();
+  });
+
+  test("localSessionExists checks codex, claude, opencode, copilot and rejects path traversal", () => {
+    const files = new Set([
+      "/codex/sessions/2026/rollout-01a2.jsonl",
+      "/claude/projects/p1/cl-1.jsonl",
+      "/opencode/opencode.db",
+      "/copilot/session-state/cp-1",
+    ]);
+    const dirs = new Set(["/codex/sessions", "/codex/sessions/2026", "/claude/projects", "/claude/projects/p1", "/opencode/storage/session"]);
+    const fs = {
+      exists: (p: string) => files.has(p) || dirs.has(p),
+      isDir: (p: string) => dirs.has(p),
+      list: (d: string) => {
+        if (d === "/codex/sessions") return ["2026"];
+        if (d === "/codex/sessions/2026") return ["rollout-01a2.jsonl"];
+        if (d === "/claude/projects") return ["p1"];
+        if (d === "/claude/projects/p1") return ["cl-1.jsonl"];
+        return [];
+      },
+      readText: () => "",
+    };
+    const homes = { codexHome: "/codex", claudeHome: "/claude", opencodeHome: "/opencode", copilotHome: "/copilot" };
+    assert.equal(localSessionExists("codex", "01a2", homes, fs), true);
+    assert.equal(localSessionExists("claude", "cl-1", homes, fs), true);
+    assert.equal(localSessionExists("opencode", "ses_1", homes, fs), true);
+    assert.equal(localSessionExists("copilot", "cp-1", homes, fs), true);
+    assert.equal(localSessionExists("codex", "../etc/passwd", homes, fs), false);
+    assert.equal(localSessionExists("chatgpt", "any", homes, fs), false);
+  });
+});
+
+describe("registerReservoir RPC handlers", () => {
+  function makeMockServer(initial: ReservoirSettings) {
+    let values = { ...initial };
+    const handlers = new Map<string, (input: unknown) => Promise<unknown>>();
+    const server = {
+      registerSettings: () => ({
+        read: async () => ({ status: "ready", values }),
+      }),
+      handle: (contract: { name: string }, fn: (input: unknown) => Promise<unknown>) => {
+        handlers.set(contract.name, fn);
+      },
+    } as unknown as PluginServerContext;
+    return {
+      server,
+      setConfig: (next: ReservoirSettings) => {
+        values = { ...next };
+      },
+      call: async <T>(contract: { name: string }, input: unknown): Promise<T> => {
+        const fn = handlers.get(contract.name);
+        assert.ok(fn, `missing handler ${contract.name}`);
+        return (await fn(input)) as T;
+      },
+    };
+  }
+
+  test("gates status, search, messages, promote, and coldArchive cleanly across off/agentsview/native modes", async () => {
+    clearAgentsViewCache();
+    clearNativeClaudeCache();
+
+    const mock = makeMockServer({
+      mode: "off",
+      agentsviewUrl: "http://127.0.0.1:8080",
+      nativeSources: { codex: false, claude: true, opencode: false },
+    });
+
+    let avOnline = true;
+    const paseoCalls: string[][] = [];
+    const mockFetch: FetchLike = async (url) => {
+      if (!avOnline) throw new Error("ECONNREFUSED");
+      if (url.includes("/api/v1/sessions/kevin-mac~codex%3A01a2/messages")) {
+        return { ok: true, status: 200, json: async () => ({ messages: [{ ordinal: 0, role: "user", content: "Hi" }] }) };
+      }
+      if (url.includes("/api/v1/sessions/kevin-mac~codex%3A01a2")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: "kevin-mac~codex:01a2",
+            agent: "codex",
+            project: "Alpha",
+            cwd: "/work/alpha",
+            machine: "mac",
+            local_source: true,
+            display_name: "Alpha Task",
+            message_count: 1,
+          }),
+        };
+      }
+      if (url.includes("/api/v1/search?")) {
+        return { ok: true, status: 200, json: async () => ({ results: [] }) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          total: 1,
+          sessions: [{ id: "kevin-mac~codex:01a2", agent: "codex", project: "Alpha", cwd: "/work/alpha", display_name: "Alpha Task", message_count: 1 }],
+        }),
+      };
+    };
+
+    const claudeJsonl = JSON.stringify({ type: "user", cwd: "/work/alpha", timestamp: "2026-12-19T10:00:00Z", message: { role: "user", content: "Claude hello" } });
+    const files: Record<string, string> = {
+      "/codex/sessions/2026/rollout-01a2.jsonl": "",
+      "/claude/projects/alpha/cl-99.jsonl": claudeJsonl,
+    };
+    const dirs = new Set(["/work/alpha", "/codex/sessions", "/codex/sessions/2026", "/claude/projects", "/claude/projects/alpha"]);
+    const fs = {
+      exists: (p: string) => dirs.has(p) || p in files,
+      isDir: (p: string) => dirs.has(p),
+      list: (d: string) => {
+        if (d === "/codex/sessions") return ["2026"];
+        if (d === "/codex/sessions/2026") return ["rollout-01a2.jsonl"];
+        if (d === "/claude/projects") return ["alpha"];
+        if (d === "/claude/projects/alpha") return ["cl-99.jsonl"];
+        return [];
+      },
+      readText: (p: string) => files[p] ?? "",
+      mtimeMs: () => 1700000000000,
+      size: () => claudeJsonl.length,
+    };
+
+    registerReservoir(mock.server, {
+      fetch: mockFetch,
+      findPaseo: () => "/usr/local/bin/paseo",
+      run: async (_cmd, args) => {
+        paseoCalls.push(args);
+        if (args[0] === "import") return { ok: true, stdout: JSON.stringify({ agentId: "ag-new" }) };
+        return { ok: true, stdout: JSON.stringify({ deletedCount: 1 }) };
+      },
+      fs,
+      knownAgents: () => new Map(),
+      homes: () => ({ paseoHome: "/paseo", codexHome: "/codex", claudeHome: "/claude", opencodeHome: "/oc", copilotHome: "/cp" }),
+    });
+
+    // 1. Off mode blocks search and cold archive safely
+    const offStatus = await mock.call<{ available: boolean }>(reservoirStatus, {});
+    assert.equal(offStatus.available, false);
+    const offArchive = await mock.call<{ error?: string }>(reservoirColdArchive, { items: [{ agentId: "a1" }] });
+    assert.ok(offArchive.error);
+
+    // 2. AgentsView mode: status, search (direct ID + snapshot), messages, promote, and cold archive
+    mock.setConfig({ mode: "agentsview", agentsviewUrl: "http://127.0.0.1:8080", nativeSources: { codex: true, claude: true, opencode: false } });
+    const avStatus = await mock.call<{ available: boolean; totalSessions?: number }>(reservoirStatus, {});
+    assert.equal(avStatus.available, true);
+    assert.equal(avStatus.totalSessions, 1);
+
+    const avFound = await mock.call<{ items: Array<{ id: string }> }>(reservoirSearch, { query: "kevin-mac~codex:01a2", limit: 10 });
+    assert.equal(avFound.items.length, 1);
+
+    const avPromote = await mock.call<{ ok: boolean; agentId?: string }>(reservoirPromote, { sessionId: "kevin-mac~codex:01a2", strategy: "native" });
+    assert.equal(avPromote.ok, true);
+    assert.equal(avPromote.agentId, "ag-new");
+    assert.equal(paseoCalls[0][0], "import");
+
+    // Cold archive blocks running sessions and deletes idle sessions
+    const archRes = await mock.call<{ results: Array<{ agentId: string; ok: boolean }> }>(reservoirColdArchive, {
+      items: [
+        { agentId: "run-1", status: "running" },
+        { agentId: "idle-1", status: "idle" },
+      ],
+    });
+    assert.equal(archRes.results[0].ok, false);
+    assert.equal(archRes.results[1].ok, true);
+
+    // Cold archive refuses when AgentsView goes offline
+    avOnline = false;
+    const offlineArch = await mock.call<{ error?: string }>(reservoirColdArchive, { items: [{ agentId: "idle-2" }] });
+    assert.ok(offlineArch.error);
+
+    // 3. Native mode (Claude enabled): search & messages work with zero external dependencies
+    mock.setConfig({ mode: "native", agentsviewUrl: "http://127.0.0.1:8080", nativeSources: { codex: false, claude: true, opencode: false } });
+    const nativeSearch = await mock.call<{ items: Array<{ id: string }> }>(reservoirSearch, { query: "Claude", limit: 10 });
+    assert.equal(nativeSearch.items[0].id, "claude:cl-99");
+    const nativeMsgs = await mock.call<{ messages: Array<{ content: string }>; canNativePromote: boolean }>(reservoirMessages, {
+      sessionId: "claude:cl-99",
+      limit: 10,
+      offset: 0,
+    });
+    assert.equal(nativeMsgs.messages[0].content, "Claude hello");
+    assert.equal(nativeMsgs.canNativePromote, true);
   });
 });
