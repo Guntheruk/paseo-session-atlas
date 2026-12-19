@@ -124,6 +124,10 @@ function toSummary(raw: RawAvSession, ctx: AvContext, snippet?: string): ColdSes
   };
 }
 
+function matchesSummary(s: ColdSessionSummary, qLower: string): boolean {
+  return `${s.id}\n${s.nativeId}\n${s.title}\n${s.project}\n${s.cwd}\n${s.agent}`.toLowerCase().includes(qLower);
+}
+
 export async function searchAgentsView(
   rawUrl: string,
   input: { query: string; limit: number; project?: string },
@@ -140,12 +144,39 @@ export async function searchAgentsView(
       const items = (data.sessions ?? []).map((s) => toSummary(s, ctx));
       return { available: true, items, ...(typeof data.total === "number" ? { total: data.total } : {}) };
     }
-    const params = new URLSearchParams({ q, limit: String(input.limit) });
-    if (input.project) params.set("project", input.project);
-    const data = (await fetchJson(`${base}/api/v1/search?${params}`, 5000, fetchFn)) as { results?: RawAvSearchResult[] };
+    const qLower = q.toLowerCase();
+    const searchParams = new URLSearchParams({ q, limit: String(input.limit) });
+    if (input.project) searchParams.set("project", input.project);
+    const listParams = new URLSearchParams({ limit: "500" });
+    if (input.project) listParams.set("project", input.project);
+
+    // AgentsView /api/v1/search indexes message bodies (FTS5) but not session_id, display_name,
+    // project, or cwd. Run metadata matching alongside FTS search so pasting a session ID
+    // (e.g. ses_...) or searching by title/project always finds the session.
+    const [ftsRes, listRes] = await Promise.all([
+      fetchJson(`${base}/api/v1/search?${searchParams}`, 5000, fetchFn).catch(() => ({ results: [] })) as Promise<{ results?: RawAvSearchResult[] }>,
+      fetchJson(`${base}/api/v1/sessions?${listParams}`, 5000, fetchFn).catch(() => ({ sessions: [] })) as Promise<{ sessions?: RawAvSession[] }>,
+    ]);
+
     const seen = new Set<string>();
     const items: ColdSessionSummary[] = [];
-    for (const r of data.results ?? []) {
+    const snippets = new Map<string, string>();
+    for (const r of ftsRes.results ?? []) {
+      const id = r.session_id ?? "";
+      if (id && r.snippet && !snippets.has(id)) snippets.set(id, cleanSnippet(r.snippet));
+    }
+
+    for (const raw of listRes.sessions ?? []) {
+      const summary = toSummary(raw, ctx, snippets.get(raw.id ?? ""));
+      if (!summary.id || seen.has(summary.id)) continue;
+      if (!matchesSummary(summary, qLower)) continue;
+      seen.add(summary.id);
+      items.push(summary);
+      if (items.length >= input.limit) break;
+    }
+
+    for (const r of ftsRes.results ?? []) {
+      if (items.length >= input.limit) break;
       const id = r.session_id ?? "";
       if (!id || seen.has(id)) continue;
       seen.add(id);

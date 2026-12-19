@@ -164,6 +164,10 @@ describe("AgentsView adapter (mocked fetch)", () => {
     assert.equal(found.items[0].nativeId, "01a2");
     assert.equal(found.items[0].snippet, "Discuss Volcano governance");
 
+    const byId = await searchAgentsView("http://127.0.0.1:8080", { query: "01a2", limit: 20 }, ctx);
+    assert.equal(byId.items.length, 1);
+    assert.equal(byId.items[0].id, "kevin-mac~codex:01a2");
+
     const detail = await getAgentsViewMessages("http://127.0.0.1:8080", { sessionId: "kevin-mac~codex:01a2", limit: 2, offset: 0 }, ctx);
     assert.equal(detail.canNativePromote, true);
     assert.equal(detail.hasMore, true);
