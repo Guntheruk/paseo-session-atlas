@@ -99,13 +99,22 @@ export function createReservoirSettings(client: PluginClientContext) {
               }}
             />
             {v.mode === "agentsview" ? (
-              <SettingsInput
-                label={t("reservoir.urlLabel")}
-                hint={t("reservoir.urlHint")}
-                initialValue={v.agentsviewUrl || DEFAULT_AGENTSVIEW_URL}
-                placeholder={t("reservoir.urlPlaceholder")}
-                onChangeText={(agentsviewUrl) => save({ agentsviewUrl: agentsviewUrl.trim() || DEFAULT_AGENTSVIEW_URL })}
-              />
+              <>
+                <SettingsInput
+                  label={t("reservoir.urlLabel")}
+                  hint={t("reservoir.urlHint")}
+                  initialValue={v.agentsviewUrl || DEFAULT_AGENTSVIEW_URL}
+                  placeholder={t("reservoir.urlPlaceholder")}
+                  onChangeText={(agentsviewUrl) => save({ agentsviewUrl: agentsviewUrl.trim() || DEFAULT_AGENTSVIEW_URL })}
+                />
+                <SettingsSwitch
+                  label={t("reservoir.filterOneShotLabel")}
+                  hint={t("reservoir.filterOneShotHint")}
+                  value
+                  onValueChange={() => undefined}
+                  disabled
+                />
+              </>
             ) : null}
             <SettingsAction
               label={t("reservoir.testLabel")}
