@@ -117,6 +117,17 @@ export const reservoirPromote = defineRpc({
   }),
 });
 
+export const reservoirColdArchive = defineRpc({
+  name: "reservoir.archive",
+  input: z.object({
+    items: z.array(z.object({ agentId: z.string(), status: z.string().optional() })).min(1).max(200),
+  }),
+  output: z.object({
+    results: z.array(z.object({ agentId: z.string(), ok: z.boolean(), error: z.string().optional() })),
+    error: z.string().optional(),
+  }),
+});
+
 /**
  * Extracts the provider-native session id from either upstream AgentsView (`codex:<uuid>`,
  * `opencode:<ses_...>`, `<uuid>` for Claude) or multi-machine forked AgentsView

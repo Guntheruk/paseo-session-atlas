@@ -39,11 +39,13 @@ import {
 import { planMerge, planRename } from "../model/actions.ts";
 import { DEFAULT_KEY, findNewSessionTabId, isMarkedDefault, pickDefaultWorkspace, primaryRoot, type WorkspaceLite } from "../model/default-workspace.ts";
 import { ProjectMenu, RulesMenu, SessionMenu } from "./menus.tsx";
+import { CleanupMenu } from "./cleanup-menu.tsx";
 import { ImportMenu } from "./import-menu.tsx";
 import { SearchMenu, type SearchScope } from "./search-menu.tsx";
 import { revealPlan } from "../model/reveal.ts";
 import { codexImport, codexLog, codexRepair, codexRepairs, codexThreads, codexUndo } from "../../shared/codex-import.ts";
-import { reservoirSearch, reservoirSettings, reservoirStatus, type ColdSessionSummary, type ReservoirMode } from "../../shared/reservoir.ts";
+import { reservoirColdArchive, reservoirSearch, reservoirSettings, reservoirStatus, type ColdSessionSummary, type ReservoirMode } from "../../shared/reservoir.ts";
+import { pruneRemovedIds } from "../model/cold-archive.ts";
 import { agentRename, titleError } from "../../shared/agent-rename.ts";
 import { scratchEnsure } from "../../shared/scratch.ts";
 import { registrySettings } from "../../shared/registry.ts";
@@ -250,7 +252,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     unbindContext.current = node ? bindSessionContextMenu(node, (id) => setMenu({ kind: "session", id })) : undefined;
   }, []);
 
-  type Menu = { kind: "project"; name: string } | { kind: "session"; id: string } | { kind: "rules" } | { kind: "import" } | { kind: "search"; scope?: SearchScope };
+  type Menu = { kind: "project"; name: string } | { kind: "session"; id: string } | { kind: "rules" } | { kind: "import" } | { kind: "cleanup" } | { kind: "search"; scope?: SearchScope };
   const [menu, setMenu] = useState<Menu | null>(null);
   const [reservoirInfo, setReservoirInfo] = useState<{ mode: ReservoirMode; available: boolean; totalSessions?: number }>({ mode: "off", available: false });
   const reservoirMode = reservoirState.status === "ready" ? reservoirState.values.mode : "off";
@@ -286,6 +288,25 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
       client.openScreen({ screenId: "cold-viewer", params: { sessionId: item.id } });
     },
     [client],
+  );
+  const coldArchiveMany = useCallback(
+    async (items: { agentId: string; status?: string }[]): Promise<{ done: number; failed: number; error?: string }> => {
+      try {
+        const res = await client.rpc(reservoirColdArchive, { items });
+        if (res.error) return { done: 0, failed: items.length, error: res.error };
+        const okIds = res.results.filter((r) => r.ok).map((r) => r.agentId);
+        const failed = res.results.length - okIds.length;
+        if (okIds.length) {
+          saveOrg((v) => pruneRemovedIds(v, okIds));
+          refresh();
+        }
+        const firstErr = res.results.find((r) => !r.ok)?.error;
+        return { done: okIds.length, failed, ...(firstErr && !okIds.length ? { error: firstErr } : {}) };
+      } catch (e) {
+        return { done: 0, failed: items.length, error: e instanceof Error ? e.message : String(e) };
+      }
+    },
+    [client, saveOrg, refresh],
   );
   const [reveal, setReveal] = useState<string | null>(null);
   /** Scrolls to a session once its row is drawn: a folded zone or project draws nothing until it opens, so this keeps trying for a moment. */
@@ -540,6 +561,9 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
       >
         <Tool icon="Search" label={t("sidebar.search")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "search" })} onTip={setTopTip} />
         <Tool icon="Download" label={t("sidebar.importCodex")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "import" })} onTip={setTopTip} />
+        {reservoirInfo.available ? (
+          <Tool icon="Archive" label={t("sidebar.bulkCleanup")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "cleanup" })} onTip={setTopTip} />
+        ) : null}
         <Tool icon="SlidersHorizontal" label={t("sidebar.rulesOverview")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "rules" })} onTip={setTopTip} />
         {ruleCount(rules) ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, alignSelf: "center", marginRight: 4 }}>{ruleCount(rules)}</Text> : null}
         <View style={{ flex: 1 }} />
@@ -911,6 +935,18 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
           onClose={() => setMenu(null)}
         />
       ) : null}
+      {menu?.kind === "cleanup" ? (
+        <CleanupMenu
+          theme={theme}
+          compact={compact}
+          sessions={sessions ?? []}
+          pinned={new Set((layout.pinned?.items ?? []).map((x) => x.id))}
+          hidden={new Set(layout.hidden.flatMap((g) => g.items.map((x) => x.id)))}
+          now={now}
+          onColdArchive={coldArchiveMany}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
       {menu?.kind === "rules" ? (
         <RulesMenu
           theme={theme}
@@ -960,6 +996,12 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
                 onClearMove={() => void commitRules((r) => clearMove(r, target.id))}
                 onTogglePin={() => saveOrg((v) => pinSession(v, target.id))}
                 onToggleHide={() => saveOrg((v) => hideSession(v, target.id))}
+                canColdArchive={reservoirInfo.available}
+                running={target.status === "running"}
+                onColdArchive={async () => {
+                  const res = await coldArchiveMany([{ agentId: target.id, status: target.status }]);
+                  return res.error ?? (res.failed ? "冷归档失败" : null);
+                }}
               />
             );
           })()

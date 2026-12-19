@@ -311,6 +311,9 @@ export interface SessionMenuProps {
   onClearMove: () => void;
   onTogglePin: () => void;
   onToggleHide: () => void;
+  canColdArchive?: boolean;
+  running?: boolean;
+  onColdArchive?: () => Promise<string | null>;
 }
 
 export function SessionMenu(props: SessionMenuProps) {
@@ -319,6 +322,8 @@ export function SessionMenu(props: SessionMenuProps) {
   const toast = useToast();
   const [more, setMore] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [confirmCold, setConfirmCold] = useState(false);
+  const [coldBusy, setColdBusy] = useState(false);
   const close = () => props.onClose();
   const done = (action: () => void) => () => {
     action();
@@ -357,6 +362,39 @@ export function SessionMenu(props: SessionMenuProps) {
           <MenuRow label={t("menus.rename")} icon="Pencil" theme={theme} onPress={() => setRenaming(true)} />
           <MenuRow label={t("menus.pin")} icon="Pin" checked={props.pinned} disabled={props.hidden} theme={theme} onPress={done(props.onTogglePin)} />
           <MenuRow label={t("menus.hide")} icon="EyeOff" checked={props.hidden} disabled={props.projectHidden && props.hidden} theme={theme} onPress={done(props.onToggleHide)} />
+          {props.canColdArchive && props.onColdArchive ? (
+            <>
+              <MenuRow
+                label={
+                  coldBusy
+                    ? t("menus.coldArchiving")
+                    : confirmCold
+                      ? t("menus.coldArchiveConfirm")
+                      : t("menus.coldArchive")
+                }
+                icon="Archive"
+                disabled={Boolean(props.running) || coldBusy}
+                theme={theme}
+                onPress={() => {
+                  if (!confirmCold) {
+                    setConfirmCold(true);
+                    return;
+                  }
+                  setColdBusy(true);
+                  void props.onColdArchive!()
+                    .then((err) => {
+                      if (err) toast.error(err);
+                      else close();
+                    })
+                    .finally(() => {
+                      setColdBusy(false);
+                      setConfirmCold(false);
+                    });
+                }}
+              />
+              <MenuHint text={props.running ? t("menus.coldArchiveRunningHint") : t("menus.coldArchiveHint")} theme={theme} />
+            </>
+          ) : null}
           {props.projectHidden && props.hidden ? <MenuHint text={t("menus.projectHiddenHint")} theme={theme} /> : null}
         </MenuSection>
         <Divider theme={theme} />

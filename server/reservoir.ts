@@ -6,6 +6,7 @@ import { importPathsSchema, type PathMap } from "../shared/import-paths.ts";
 import {
   buildHandoffPrompt,
   DEFAULT_AGENTSVIEW_URL,
+  reservoirColdArchive,
   reservoirMessages,
   reservoirPromote,
   reservoirSearch,
@@ -300,6 +301,27 @@ export function registerReservoir(server: PluginServerContext, deps: ReservoirDe
     if (!done.ok) return { ok: false, error: done.error ?? "新建接力会话失败" };
     const agentId = agentIdFrom(done.stdout) ?? undefined;
     return { ok: true, ...(agentId ? { agentId } : {}) };
+  });
+
+  server.handle(reservoirColdArchive, async ({ items }) => {
+    const cfg = await readConfig();
+    if (cfg.mode === "off") return { results: [], error: "冷储备库未启用，已禁止冷归档以防数据失去兜底" };
+    if (cfg.mode === "agentsview") {
+      const probe = await probeAgentsView(cfg.agentsviewUrl, deps.fetch);
+      if (!probe.available) return { results: [], error: `AgentsView 未连接，已暂停冷归档：${probe.reason ?? "未知错误"}` };
+    }
+    const paseo = locatePaseo();
+    if (!paseo) return { results: [], error: "找不到 paseo 命令行工具" };
+    const results: Array<{ agentId: string; ok: boolean; error?: string }> = [];
+    for (const item of items) {
+      if (item.status === "running") {
+        results.push({ agentId: item.agentId, ok: false, error: "运行中的会话不可冷归档，请先停止" });
+        continue;
+      }
+      const done = await execPaseo(paseo, ["delete", item.agentId, "--json"]);
+      results.push(done.ok ? { agentId: item.agentId, ok: true } : { agentId: item.agentId, ok: false, error: done.error ?? "冷归档失败" });
+    }
+    return { results };
   });
 
   return () => {};
