@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import {
   getPaseoClient,
@@ -248,6 +248,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
   const rowRefs = useRef(new Map<string, unknown>());
   const contentRef = useRef<unknown>(null);
   const scrollRef = useRef<ScrollView>(null);
+  const focusScrollRef = useRef<ScrollView>(null);
   const bindContext = useCallback((node: unknown) => {
     contentRef.current = node;
     unbindContext.current?.();
@@ -451,8 +452,7 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     return () => clearInterval(id);
   }, []);
   const persistedMode: SidebarViewMode = settings.status === "ready" ? (settings.values.viewMode ?? "all") : "all";
-  const [optimisticTabMode, setOptimisticTabMode] = useState<SidebarViewMode | null>(null);
-  const [optimisticListMode, setOptimisticListMode] = useState<SidebarViewMode | null>(null);
+  const [optimisticMode, setOptimisticMode] = useState<SidebarViewMode | null>(null);
   const [mountedFocus, setMountedFocus] = useState(false);
   const [mountedAll, setMountedAll] = useState(false);
   const modeSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -462,27 +462,25 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
     };
   }, []);
   useEffect(() => {
-    if (optimisticTabMode && persistedMode === optimisticTabMode) setOptimisticTabMode(null);
-    if (optimisticListMode && persistedMode === optimisticListMode) setOptimisticListMode(null);
-  }, [persistedMode, optimisticTabMode, optimisticListMode]);
-  const tabMode: SidebarViewMode = optimisticTabMode ?? persistedMode;
-  const viewMode: SidebarViewMode = optimisticListMode ?? persistedMode;
+    if (optimisticMode && persistedMode === optimisticMode) setOptimisticMode(null);
+  }, [persistedMode, optimisticMode]);
+  const viewMode: SidebarViewMode = optimisticMode ?? persistedMode;
+  const tabMode = viewMode;
   const showFocusMounted = mountedFocus || viewMode === "focus";
   const showAllMounted = mountedAll || viewMode === "all";
   const switchViewMode = useCallback(
     (next: SidebarViewMode) => {
-      if (next === tabMode) return;
-      setOptimisticTabMode(next);
+      if (next === viewMode) return;
       if (next === "focus") setMountedFocus(true);
       else setMountedAll(true);
-      startTransition(() => setOptimisticListMode(next));
+      setOptimisticMode(next);
       if (modeSaveTimer.current) clearTimeout(modeSaveTimer.current);
       modeSaveTimer.current = setTimeout(() => {
         modeSaveTimer.current = null;
         saveDevice(() => ({ viewMode: next }));
       }, 400);
     },
-    [tabMode, saveDevice],
+    [viewMode, saveDevice],
   );
   const focusIncludePinned = settings.status === "ready" ? (settings.values.focusIncludePinned ?? false) : false;
   const focusBucketsRaw = settings.status === "ready" ? settings.values.focusBuckets : undefined;
@@ -578,274 +576,71 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
 
   const projectTitles = (pinned: boolean) => visibleGroups.filter((g) => g.pinned === pinned).map((g) => g.title);
 
-  return (
-    <HoverContext.Provider value={hoverStore}>
-    <TouchContext.Provider value={compact}>
-    <RowRefs.Provider value={rowRefs.current}>
-    <View style={{ flex: 1 }}>
-      <View
-        style={{
-          borderBottomWidth: 1,
-          borderBottomColor: theme.colors.border,
-          paddingBottom: 6,
-          zIndex: topTip ? 30 : 2,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 2,
-            paddingHorizontal: 8,
-            paddingTop: 4,
-            paddingBottom: 4,
-          }}
-        >
-          <Tool icon="Search" label={t("sidebar.search")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "search" })} onTip={setTopTip} />
-          <Tool icon="Download" label={t("sidebar.importCodex")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "import" })} onTip={setTopTip} />
-          {reservoirInfo.available ? (
-            <Tool icon="Archive" label={t("sidebar.bulkCleanup")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "cleanup" })} onTip={setTopTip} />
-          ) : null}
-          <Tool icon="SlidersHorizontal" label={t("sidebar.rulesOverview")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "rules" })} onTip={setTopTip} />
-          {ruleCount(rules) ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, alignSelf: "center", marginRight: 4 }}>{ruleCount(rules)}</Text> : null}
-          <View style={{ flex: 1 }} />
-          <Tool icon="Settings" label={t("sidebar.openSettings")} color={theme.colors.foregroundMuted} onPress={() => client.openSettings("appearance")} onTip={setTopTip} />
-          {topTip ? <TipBubble text={topTip} colors={theme.colors} below /> : null}
-        </View>
-        <View
-          style={{
-            flexDirection: "row",
-            marginHorizontal: 8,
-            marginTop: 2,
-            padding: 2,
-            borderRadius: 7,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface2,
-          }}
-        >
-          {(["focus", "all"] as const).map((m) => {
-            const activeTab = tabMode === m;
-            return (
-              <Pressable
-                key={m}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activeTab }}
-                onPress={() => switchViewMode(m)}
-                style={{
-                  flex: 1,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  paddingVertical: compact ? 6 : 4,
-                  borderRadius: 5,
-                  backgroundColor: activeTab ? theme.colors.surface0 : undefined,
-                }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: activeTab ? "600" : "400", color: activeTab ? theme.colors.foreground : theme.colors.foregroundMuted }}>
-                  {m === "focus" ? t("sidebar.modeFocus") : t("sidebar.modeAll")}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 56 }}
-        ref={scrollRef}
-        onScroll={(e) => {
-          hoverStore.clear();
-          const shouldShow = (e.nativeEvent?.contentOffset?.y ?? 0) > 240;
-          if (shouldShow !== showScrollTopRef.current) {
-            showScrollTopRef.current = shouldShow;
-            setShowScrollTop(shouldShow);
-          }
-        }}
-        scrollEventThrottle={50}
-      >
-      <View ref={bindContext}>
+  const onScrollActive = (e: { nativeEvent?: { contentOffset?: { y?: number } } }) => {
+    hoverStore.clear();
+    const shouldShow = (e.nativeEvent?.contentOffset?.y ?? 0) > 240;
+    if (shouldShow !== showScrollTopRef.current) {
+      showScrollTopRef.current = shouldShow;
+      setShowScrollTop(shouldShow);
+    }
+  };
+
+  const statusBanners = (
+    <>
       {complete ? null : <Text style={note}>{t("sidebar.loadingMore")}</Text>}
       {settings.status === "ready" && settings.values.showTimings && timings ? (
         <Text style={{ color: theme.colors.foregroundMuted, fontSize: 10, paddingHorizontal: 12 }}>{timings}</Text>
       ) : null}
       {error ? <Text style={note}>{error}</Text> : null}
       {message ? <Text style={note}>{message}</Text> : null}
+    </>
+  );
 
-      <Zone
-        view={view}
-        styles={styles}
-        compact={compact}
-        first
-        title={t("sidebar.pinned")}
-        count={layout.pinned?.items.length ?? 0}
-        showCount={complete}
-        summary={summaryKind((layout.pinned?.items ?? []).map((x) => x.status))}
-        collapsed={zoneClosed("pinned")}
-        onToggle={() => toggleZone("pinned")}
-        sorts={[
-          { label: t("sidebar.sortSession"), options: sessionSorts, value: org.pinnedSessionSort, onChange: (pinnedSessionSort) => saveOrg(() => ({ pinnedSessionSort })) },
-        ]}
-        empty={t("sidebar.pinnedEmpty")}
-        isEmpty={!layout.pinned}
-      >
-        {layout.pinned ? (
-          <GroupView
-            {...common}
-            group={layout.pinned}
-            mode="pinned"
-            collapsed={false}
-            expanded
-            manualProjects={false}
-            manualSessions={org.pinnedSessionSort === "manual"}
-            onToggle={() => undefined}
-            onMore={() => undefined}
-            onPinProject={() => undefined}
-            onHideProject={() => undefined}
-            onMoveProject={() => undefined}
-            onMoveSession={(id, dir) =>
-              saveOrg((v) => ({ pinnedOrder: moveInOrder(v.pinnedOrder, layout.pinned!.items.map((x) => x.id), id, dir) }))
-            }
-            onReorderSession={(id, to) =>
-              saveOrg((v) => ({ pinnedOrder: placeInOrder(v.pinnedOrder, layout.pinned!.items.map((x) => x.id), id, to) }))
-            }
-          />
-        ) : null}
-      </Zone>
-
-      {showFocusMounted ? (
-        <View style={{ display: viewMode === "focus" ? "flex" : "none" }}>
-          <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingHorizontal: PAD, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={{ fontSize: 11, fontWeight: "600", color: theme.colors.foregroundMuted }}>
-              {t("sidebar.recentActivityHeader")}
-            </Text>
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: focusIncludePinned }}
-              onPress={() => saveDevice((v) => ({ focusIncludePinned: !(v.focusIncludePinned ?? false) }))}
-              style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 2 }}
-            >
-              <View
-                style={{
-                  width: 13,
-                  height: 13,
-                  borderRadius: 3,
-                  borderWidth: 1,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderColor: focusIncludePinned ? theme.colors.accent : theme.colors.border,
-                  backgroundColor: focusIncludePinned ? theme.colors.accent : undefined,
-                }}
-              >
-                {focusIncludePinned ? <Icon name="Check" size={9} color={theme.colors.accentForeground} /> : null}
-              </View>
-              <Text style={{ fontSize: 11, color: theme.colors.foregroundMuted }}>{t("sidebar.focusIncludePinned")}</Text>
-            </Pressable>
-          </View>
-          {focusBucketsToRender.map((bucket, idx) => (
-            <Zone
-              key={bucket.key}
-              view={view}
-              styles={styles}
-              compact={compact}
-              first={idx === 0}
-              title={t("sidebar.focusBucketDays", { days: bucket.days })}
-              count={bucket.group.items.length}
-              showCount={complete}
-              summary={summaryKind(bucket.group.items.map((x) => x.status))}
-              collapsed={isBucketCollapsed(bucket, focusBucketsToggled)}
-              onToggle={() => saveDevice((v) => ({ focusBucketsToggled: toggled(v.focusBucketsToggled ?? [], bucket.key) }))}
-              sorts={[]}
-              empty={t("sidebar.focusBucketEmpty")}
-              isEmpty={bucket.group.items.length === 0}
-            >
-              <GroupView
-                {...common}
-                group={bucket.group}
-                mode="recent"
-                collapsed={false}
-                expanded
-                manualProjects={false}
-                manualSessions={false}
-                onToggle={() => undefined}
-                onMore={() => undefined}
-                onPinProject={() => undefined}
-                onHideProject={() => undefined}
-                onMoveProject={() => undefined}
-                onMoveSession={() => undefined}
-                onReorderSession={() => undefined}
-              />
-            </Zone>
-          ))}
-          {focusLayout.olderTotal > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => switchViewMode("all")}
-              style={{ paddingHorizontal: PAD, paddingVertical: 8 }}
-            >
-              <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
-                {t("sidebar.focusOlderSummary", { count: focusLayout.olderTotal, days: focusLayout.maxDays })}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
+  const pinnedSection = (
+    <Zone
+      view={view}
+      styles={styles}
+      compact={compact}
+      first
+      title={t("sidebar.pinned")}
+      count={layout.pinned?.items.length ?? 0}
+      showCount={complete}
+      summary={summaryKind((layout.pinned?.items ?? []).map((x) => x.status))}
+      collapsed={zoneClosed("pinned")}
+      onToggle={() => toggleZone("pinned")}
+      sorts={[
+        { label: t("sidebar.sortSession"), options: sessionSorts, value: org.pinnedSessionSort, onChange: (pinnedSessionSort) => saveOrg(() => ({ pinnedSessionSort })) },
+      ]}
+      empty={t("sidebar.pinnedEmpty")}
+      isEmpty={!layout.pinned}
+    >
+      {layout.pinned ? (
+        <GroupView
+          {...common}
+          group={layout.pinned}
+          mode="pinned"
+          collapsed={false}
+          expanded
+          manualProjects={false}
+          manualSessions={org.pinnedSessionSort === "manual"}
+          onToggle={() => undefined}
+          onMore={() => undefined}
+          onPinProject={() => undefined}
+          onHideProject={() => undefined}
+          onMoveProject={() => undefined}
+          onMoveSession={(id, dir) =>
+            saveOrg((v) => ({ pinnedOrder: moveInOrder(v.pinnedOrder, layout.pinned!.items.map((x) => x.id), id, dir) }))
+          }
+          onReorderSession={(id, to) =>
+            saveOrg((v) => ({ pinnedOrder: placeInOrder(v.pinnedOrder, layout.pinned!.items.map((x) => x.id), id, to) }))
+          }
+        />
       ) : null}
-      {showAllMounted ? (
-        <View style={{ display: viewMode === "all" ? "flex" : "none" }}>
-          <Zone
-            view={view}
-            styles={styles}
-            compact={compact}
-            title={t("sidebar.projects")}
-            count={countOf(visibleGroups)}
-            showCount={complete}
-            summary={summaryKind(visibleGroups.flatMap((g) => g.items.map((x) => x.status)))}
-            collapsed={zoneClosed("projects")}
-            onToggle={() => toggleZone("projects")}
-            sorts={[
-              { label: t("sidebar.sortProject"), options: projectSorts, value: org.projectSort, onChange: (projectSort) => saveOrg(() => ({ projectSort })) },
-              { label: t("sidebar.sortSession"), options: sessionSorts, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
-            ]}
-            empty={t("sidebar.projectsEmpty")}
-            isEmpty={visibleGroups.length === 0}
-          >
-            <View>
-            {visibleGroups.map((group) => (
-              <GroupView
-                {...common}
-                key={group.key}
-                group={group}
-                mode="normal"
-                projectDrag={{
-                  reorder: projectsReorder,
-                  ids: projectTitles(group.pinned),
-                }}
-                collapsed={current.collapsed.includes(group.key)}
-                expanded={current.expanded.includes(group.key)}
-                manualProjects={org.projectSort === "manual"}
-                manualSessions={org.projectSessionSort === "manual"}
-                onToggle={() => saveDevice((v) => ({ collapsed: toggled(v.collapsed, group.key) }))}
-                onMore={() => saveDevice((v) => ({ expanded: toggled(v.expanded, group.key) }))}
-                onPinProject={() => saveOrg((v) => pinProject(v, group.title))}
-                onHideProject={() => saveOrg((v) => hideProject(v, group.title))}
-                onMoveProject={(dir) =>
-                  saveOrg((v) => ({ projectOrder: moveInOrder(v.projectOrder, projectTitles(group.pinned), group.title, dir) }))
-                }
-                onMoveSession={(id, dir) =>
-                  saveOrg((v) => ({ projectSessionOrder: moveInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, dir) }))
-                }
-                onReorderSession={(id, to) =>
-                  saveOrg((v) => ({ projectSessionOrder: placeInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, to) }))
-                }
-              />
-            ))}
-            {projectsReorder.drag?.line != null ? (
-              <DropLine y={projectsReorder.drag.line} left={PAD} color={theme.colors.accent} />
-            ) : null}
-            </View>
-          </Zone>
-        </View>
-      ) : null}
+    </Zone>
+  );
 
+  const bottomSection = (
+    <>
       <Zone
         view={view}
         styles={styles}
@@ -932,6 +727,260 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
         </View>
       ) : null}
       {settings.saveError ? <Text style={note}>{settings.saveError}</Text> : null}
+    </>
+  );
+
+  return (
+    <HoverContext.Provider value={hoverStore}>
+    <TouchContext.Provider value={compact}>
+    <RowRefs.Provider value={rowRefs.current}>
+    <View style={{ flex: 1 }}>
+      <View
+        style={{
+          borderBottomWidth: 1,
+          borderBottomColor: theme.colors.border,
+          paddingBottom: 6,
+          zIndex: topTip ? 30 : 2,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 2,
+            paddingHorizontal: 8,
+            paddingTop: 4,
+            paddingBottom: 4,
+          }}
+        >
+          <Tool icon="Search" label={t("sidebar.search")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "search" })} onTip={setTopTip} />
+          <Tool icon="Download" label={t("sidebar.importCodex")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "import" })} onTip={setTopTip} />
+          {reservoirInfo.available ? (
+            <Tool icon="Archive" label={t("sidebar.bulkCleanup")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "cleanup" })} onTip={setTopTip} />
+          ) : null}
+          <Tool icon="SlidersHorizontal" label={t("sidebar.rulesOverview")} color={theme.colors.foregroundMuted} onPress={() => setMenu({ kind: "rules" })} onTip={setTopTip} />
+          {ruleCount(rules) ? <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11, alignSelf: "center", marginRight: 4 }}>{ruleCount(rules)}</Text> : null}
+          <View style={{ flex: 1 }} />
+          <Tool icon="Settings" label={t("sidebar.openSettings")} color={theme.colors.foregroundMuted} onPress={() => client.openSettings("appearance")} onTip={setTopTip} />
+          {topTip ? <TipBubble text={topTip} colors={theme.colors} below /> : null}
+        </View>
+        <View
+          style={{
+            flexDirection: "row",
+            marginHorizontal: 8,
+            marginTop: 2,
+            padding: 2,
+            borderRadius: 7,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface2,
+          }}
+        >
+          {(["focus", "all"] as const).map((m) => {
+            const activeTab = tabMode === m;
+            return (
+              <Pressable
+                key={m}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: activeTab }}
+                onPress={() => switchViewMode(m)}
+                style={{
+                  flex: 1,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingVertical: compact ? 6 : 4,
+                  borderRadius: 5,
+                  backgroundColor: activeTab ? theme.colors.surface0 : undefined,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: activeTab ? "600" : "400", color: activeTab ? theme.colors.foreground : theme.colors.foregroundMuted }}>
+                  {m === "focus" ? t("sidebar.modeFocus") : t("sidebar.modeAll")}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      <View style={{ flex: 1, position: "relative" }} ref={bindContext}>
+        {showFocusMounted ? (
+          <View
+            pointerEvents={viewMode === "focus" ? "auto" : "none"}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              opacity: viewMode === "focus" ? 1 : 0,
+              zIndex: viewMode === "focus" ? 2 : 1,
+            }}
+          >
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={{ paddingBottom: 56 }}
+              ref={focusScrollRef}
+              onScroll={onScrollActive}
+              scrollEventThrottle={50}
+            >
+              {statusBanners}
+              {pinnedSection}
+              <View style={{ marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingHorizontal: PAD, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                <Text style={{ fontSize: 11, fontWeight: "600", color: theme.colors.foregroundMuted }}>
+                  {t("sidebar.recentActivityHeader")}
+                </Text>
+                <Pressable
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: focusIncludePinned }}
+                  onPress={() => saveDevice((v) => ({ focusIncludePinned: !(v.focusIncludePinned ?? false) }))}
+                  style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 2 }}
+                >
+                  <View
+                    style={{
+                      width: 13,
+                      height: 13,
+                      borderRadius: 3,
+                      borderWidth: 1,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      borderColor: focusIncludePinned ? theme.colors.accent : theme.colors.border,
+                      backgroundColor: focusIncludePinned ? theme.colors.accent : undefined,
+                    }}
+                  >
+                    {focusIncludePinned ? <Icon name="Check" size={9} color={theme.colors.accentForeground} /> : null}
+                  </View>
+                  <Text style={{ fontSize: 11, color: theme.colors.foregroundMuted }}>{t("sidebar.focusIncludePinned")}</Text>
+                </Pressable>
+              </View>
+              {focusBucketsToRender.map((bucket, idx) => (
+                <Zone
+                  key={bucket.key}
+                  view={view}
+                  styles={styles}
+                  compact={compact}
+                  first={idx === 0}
+                  title={t("sidebar.focusBucketDays", { days: bucket.days })}
+                  count={bucket.group.items.length}
+                  showCount={complete}
+                  summary={summaryKind(bucket.group.items.map((x) => x.status))}
+                  collapsed={isBucketCollapsed(bucket, focusBucketsToggled)}
+                  onToggle={() => saveDevice((v) => ({ focusBucketsToggled: toggled(v.focusBucketsToggled ?? [], bucket.key) }))}
+                  sorts={[]}
+                  empty={t("sidebar.focusBucketEmpty")}
+                  isEmpty={bucket.group.items.length === 0}
+                >
+                  <GroupView
+                    {...common}
+                    group={bucket.group}
+                    mode="recent"
+                    collapsed={false}
+                    expanded
+                    manualProjects={false}
+                    manualSessions={false}
+                    onToggle={() => undefined}
+                    onMore={() => undefined}
+                    onPinProject={() => undefined}
+                    onHideProject={() => undefined}
+                    onMoveProject={() => undefined}
+                    onMoveSession={() => undefined}
+                    onReorderSession={() => undefined}
+                  />
+                </Zone>
+              ))}
+              {focusLayout.olderTotal > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => switchViewMode("all")}
+                  style={{ paddingHorizontal: PAD, paddingVertical: 8 }}
+                >
+                  <Text style={{ color: theme.colors.foregroundMuted, fontSize: 11 }}>
+                    {t("sidebar.focusOlderSummary", { count: focusLayout.olderTotal, days: focusLayout.maxDays })}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {bottomSection}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {showAllMounted ? (
+          <View
+            pointerEvents={viewMode === "all" ? "auto" : "none"}
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              opacity: viewMode === "all" ? 1 : 0,
+              zIndex: viewMode === "all" ? 2 : 1,
+            }}
+          >
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={{ paddingBottom: 56 }}
+              ref={scrollRef}
+              onScroll={onScrollActive}
+              scrollEventThrottle={50}
+            >
+              {statusBanners}
+              {pinnedSection}
+              <Zone
+                view={view}
+                styles={styles}
+                compact={compact}
+                title={t("sidebar.projects")}
+                count={countOf(visibleGroups)}
+                showCount={complete}
+                summary={summaryKind(visibleGroups.flatMap((g) => g.items.map((x) => x.status)))}
+                collapsed={zoneClosed("projects")}
+                onToggle={() => toggleZone("projects")}
+                sorts={[
+                  { label: t("sidebar.sortProject"), options: projectSorts, value: org.projectSort, onChange: (projectSort) => saveOrg(() => ({ projectSort })) },
+                  { label: t("sidebar.sortSession"), options: sessionSorts, value: org.projectSessionSort, onChange: (projectSessionSort) => saveOrg(() => ({ projectSessionSort })) },
+                ]}
+                empty={t("sidebar.projectsEmpty")}
+                isEmpty={visibleGroups.length === 0}
+              >
+                <View>
+                {visibleGroups.map((group) => (
+                  <GroupView
+                    {...common}
+                    key={group.key}
+                    group={group}
+                    mode="normal"
+                    projectDrag={{
+                      reorder: projectsReorder,
+                      ids: projectTitles(group.pinned),
+                    }}
+                    collapsed={current.collapsed.includes(group.key)}
+                    expanded={current.expanded.includes(group.key)}
+                    manualProjects={org.projectSort === "manual"}
+                    manualSessions={org.projectSessionSort === "manual"}
+                    onToggle={() => saveDevice((v) => ({ collapsed: toggled(v.collapsed, group.key) }))}
+                    onMore={() => saveDevice((v) => ({ expanded: toggled(v.expanded, group.key) }))}
+                    onPinProject={() => saveOrg((v) => pinProject(v, group.title))}
+                    onHideProject={() => saveOrg((v) => hideProject(v, group.title))}
+                    onMoveProject={(dir) =>
+                      saveOrg((v) => ({ projectOrder: moveInOrder(v.projectOrder, projectTitles(group.pinned), group.title, dir) }))
+                    }
+                    onMoveSession={(id, dir) =>
+                      saveOrg((v) => ({ projectSessionOrder: moveInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, dir) }))
+                    }
+                    onReorderSession={(id, to) =>
+                      saveOrg((v) => ({ projectSessionOrder: placeInOrder(v.projectSessionOrder, group.items.map((x) => x.id), id, to) }))
+                    }
+                  />
+                ))}
+                {projectsReorder.drag?.line != null ? (
+                  <DropLine y={projectsReorder.drag.line} left={PAD} color={theme.colors.accent} />
+                ) : null}
+                </View>
+              </Zone>
+              {bottomSection}
+            </ScrollView>
+          </View>
+        ) : null}
+      </View>
       {menu?.kind === "project" && values ? (
         <ProjectMenu
           name={menu.name}
@@ -1069,14 +1118,12 @@ export function CodexSessions({ client, view }: { client: PluginClientContext; v
             );
           })()
         : null}
-      </View>
-      </ScrollView>
       {showScrollTop ? (
         <ScrollTopButton
           colors={theme.colors}
           compact={compact}
           label={t("sidebar.scrollToTop")}
-          onPress={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+          onPress={() => (viewMode === "focus" ? focusScrollRef : scrollRef).current?.scrollTo({ y: 0, animated: true })}
         />
       ) : null}
     </View>
